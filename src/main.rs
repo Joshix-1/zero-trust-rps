@@ -1,6 +1,9 @@
 use async_std::{io, task};
+use async_std::io::{BufReadExt, WriteExt};
 use async_std::net::{TcpListener, TcpStream};
 use async_std::stream::StreamExt;
+
+const BUFFER_SIZE: usize = 1024;
 
 #[async_std::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -23,13 +26,31 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-async fn process(stream: TcpStream) -> io::Result<()> {
+async fn process(stream: TcpStream) -> Result<(), Box<dyn std::error::Error>> {
     let addr = stream.peer_addr()?;
     eprintln!("Accepted from: {}", addr);
 
-    let mut reader = stream.clone();
+    let mut reader = io::BufReader::new(stream.clone());
     let mut writer = stream;
-    io::copy(&mut reader, &mut writer).await?;
 
+    writer.write(addr.port().to_string().as_bytes()).await?;
+    writer.write("\r\n".as_bytes()).await?;
+
+    let mut buffer = String::with_capacity(BUFFER_SIZE);
+    while let Some(line) = get_next_line(&mut reader, &mut buffer).await? {
+        writer.write(blake3::hash(line.as_bytes()).to_hex().as_bytes()).await?;
+        writer.write("\r\n".as_bytes()).await?;
+        writer.flush().await?;
+    }
+
+    eprintln!("Connection closed: {}", addr);
     Ok(())
+}
+
+#[inline]
+async fn get_next_line<'b>(reader: &mut io::BufReader<TcpStream>, buffer: &'b mut String) -> io::Result<Option<&'b str>> {
+    buffer.clear();
+    buffer.shrink_to(BUFFER_SIZE);
+    reader.read_line(buffer).await?;
+    Ok(if buffer.len() == 0 { None } else {Some(buffer.as_str())})
 }

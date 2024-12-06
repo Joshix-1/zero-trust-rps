@@ -5,3 +5,4 @@ edition = "2021"
 
 [dependencies]
 async-std = {  version = "1.13.0", features = ["attributes", "unstable"] }
+blake3 = { version = "1.5.5"}
