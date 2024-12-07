@@ -1,5 +1,7 @@
 use async_std::{io, net::TcpStream};
 use futures::AsyncBufReadExt as _;
+use serde::Deserialize;
+use thiserror::Error;
 
 use super::constants::BUFFER_SIZE;
 
@@ -15,5 +17,25 @@ pub async fn get_next_line<'b>(
         None
     } else {
         Some(buffer.as_str())
+    })
+}
+
+#[derive(Error, Debug)]
+pub enum GetNextMessageError {
+    #[error("io error")]
+    IoErr(#[from] io::Error),
+    #[error("invalid json")]
+    JsonErr(#[from] serde_json::Error),
+}
+
+#[inline]
+pub async fn get_next_message<'b, T: Deserialize<'b>>(
+    reader: &mut io::BufReader<TcpStream>,
+    buffer: &'b mut String,
+) -> Result<Option<T>, GetNextMessageError> {
+    Ok(if let Some(data) = get_next_line(reader, buffer).await? {
+        Some(serde_json::from_str(data)?)
+    } else {
+        None
     })
 }

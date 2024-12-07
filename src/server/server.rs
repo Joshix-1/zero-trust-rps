@@ -1,14 +1,13 @@
-use async_std::io::WriteExt;
 use async_std::net::TcpStream;
 use async_std::stream::StreamExt;
 use async_std::task::JoinHandle;
 use async_std::{io, task};
-use std::io::Read;
 use std::net::SocketAddr;
 
 use crate::common::constants::BUFFER_SIZE;
-use crate::common::utils::get_next_line;
-use crate::server::secret::RANDOM_SECRET;
+use crate::common::message::{ClientMessage, ServerMessage};
+use crate::common::tcp_writer::TcpWriterExt;
+use crate::common::utils::get_next_message;
 
 use super::options::ServerOptions;
 
@@ -37,40 +36,25 @@ pub async fn main(options: &ServerOptions) -> Result<(), Box<dyn std::error::Err
     Ok(())
 }
 
-fn socket_addr_to_id<const BYTES: usize>(peer: &SocketAddr) -> impl AsRef<[u8]> {
-    let mut buffer = [0; BYTES];
-
-    blake3::Hasher::new_keyed(&*RANDOM_SECRET)
-        .update(format!("{peer}").as_bytes())
-        .finalize_xof()
-        .read(&mut buffer)
-        .expect("Hashing should work");
-
-    base36::encode(&buffer).into_bytes()
-}
-
 async fn process(peer: &SocketAddr, stream: TcpStream) -> Result<(), Box<dyn std::error::Error>> {
     eprintln!("Accepted from `{peer}`");
 
     let mut reader = io::BufReader::new(stream.clone());
     let mut writer = stream;
 
-    let id = socket_addr_to_id::<8>(peer);
-
-    writer.write(id.as_ref()).await?;
-    writer.write("\r\n".as_bytes()).await?;
+    writer
+        .write_message(ServerMessage::Ping { s: rand::random() })
+        .await?;
 
     let mut buffer = String::with_capacity(BUFFER_SIZE);
-    while let Some(line) = get_next_line(&mut reader, &mut buffer).await? {
-        writer
-            .write(
-                blake3::hash(line.trim_ascii_end().as_bytes())
-                    .to_hex()
-                    .as_bytes(),
-            )
-            .await?;
-        writer.write("\r\n".as_bytes()).await?;
-        writer.flush().await?;
+    while let Some(msg) = get_next_message::<ClientMessage>(&mut reader, &mut buffer).await? {
+        println!("{peer}: {msg:?}");
+        let _: () = match msg {
+            ClientMessage::Ping { c } => {
+                writer.write_message(ServerMessage::Pong { c }).await?;
+            }
+            _ => (),
+        };
     }
 
     eprintln!("Connection closed `{peer}`");
