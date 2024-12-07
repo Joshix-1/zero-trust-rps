@@ -1,4 +1,5 @@
 mod options;
+mod secret;
 mod server;
 mod sockets;
 

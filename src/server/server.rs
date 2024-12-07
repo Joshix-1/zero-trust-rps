@@ -1,13 +1,16 @@
-use async_std::io::{BufReadExt, WriteExt};
+use async_std::io::WriteExt;
 use async_std::net::TcpStream;
 use async_std::stream::StreamExt;
 use async_std::task::JoinHandle;
 use async_std::{io, task};
+use std::io::Read;
 use std::net::SocketAddr;
 
-use super::options::ServerOptions;
+use crate::common::constants::BUFFER_SIZE;
+use crate::common::utils::get_next_line;
+use crate::server::secret::RANDOM_SECRET;
 
-const BUFFER_SIZE: usize = 1024;
+use super::options::ServerOptions;
 
 pub async fn main(options: &ServerOptions) -> Result<(), Box<dyn std::error::Error>> {
     let mut incoming = super::sockets::listen(options).await?;
@@ -34,13 +37,27 @@ pub async fn main(options: &ServerOptions) -> Result<(), Box<dyn std::error::Err
     Ok(())
 }
 
+fn socket_addr_to_id<const BYTES: usize>(peer: &SocketAddr) -> impl AsRef<[u8]> {
+    let mut buffer = [0; BYTES];
+
+    blake3::Hasher::new_keyed(&*RANDOM_SECRET)
+        .update(format!("{peer}").as_bytes())
+        .finalize_xof()
+        .read(&mut buffer)
+        .expect("Hashing should work");
+
+    base36::encode(&buffer).into_bytes()
+}
+
 async fn process(peer: &SocketAddr, stream: TcpStream) -> Result<(), Box<dyn std::error::Error>> {
     eprintln!("Accepted from `{peer}`");
 
     let mut reader = io::BufReader::new(stream.clone());
     let mut writer = stream;
 
-    writer.write(peer.port().to_string().as_bytes()).await?;
+    let id = socket_addr_to_id::<8>(peer);
+
+    writer.write(id.as_ref()).await?;
     writer.write("\r\n".as_bytes()).await?;
 
     let mut buffer = String::with_capacity(BUFFER_SIZE);
@@ -58,19 +75,4 @@ async fn process(peer: &SocketAddr, stream: TcpStream) -> Result<(), Box<dyn std
 
     eprintln!("Connection closed `{peer}`");
     Ok(())
-}
-
-#[inline]
-async fn get_next_line<'b>(
-    reader: &mut io::BufReader<TcpStream>,
-    buffer: &'b mut String,
-) -> io::Result<Option<&'b str>> {
-    buffer.clear();
-    buffer.shrink_to(BUFFER_SIZE);
-    reader.read_line(buffer).await?;
-    Ok(if buffer.is_empty() {
-        None
-    } else {
-        Some(buffer.as_str())
-    })
 }

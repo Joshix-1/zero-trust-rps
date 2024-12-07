@@ -18,6 +18,8 @@ path = "src/main_client.rs"
 
 [dependencies]
 async-std = { version = "1.13.0", features = ["attributes", "unstable"] }
+base36 = "0.0.1"
 blake3 = { version = "1.5.5" }
 clap = { version = "4.5.23", features = ["derive"] }
 futures = "0.3.31"
+rand = "0.8.5"
