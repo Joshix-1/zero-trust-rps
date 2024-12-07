@@ -1,7 +1,7 @@
 use clap::Parser as _;
 use server::{server_main, ServerOptions};
 
-pub mod constants;
+pub mod common;
 pub mod server;
 
 #[async_std::main]

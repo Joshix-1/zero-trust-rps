@@ -1,5 +1,5 @@
 pub mod client;
-pub mod constants;
+pub mod common;
 pub mod server;
 
 use clap::{Parser, Subcommand};

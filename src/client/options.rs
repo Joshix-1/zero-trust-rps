@@ -2,7 +2,7 @@ use std::net::SocketAddr;
 
 use clap::Parser;
 
-use crate::constants::{DEFAULT_PORT, LOCALHOST4};
+use crate::common::constants::{DEFAULT_PORT, LOCALHOST4};
 
 const DEFAULT_SOCKE_ADDR: SocketAddr = SocketAddr::new(LOCALHOST4, DEFAULT_PORT);
 

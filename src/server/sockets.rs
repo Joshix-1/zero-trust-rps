@@ -7,7 +7,7 @@ use async_std::{
 };
 use futures::stream::select_all;
 
-use crate::constants::{LOCALHOST4, LOCALHOST6, ZERO_ADDR6};
+use crate::common::constants::{LOCALHOST4, LOCALHOST6, ZERO_ADDR6};
 
 use super::ServerOptions;
 
