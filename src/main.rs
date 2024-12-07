@@ -1,7 +1,9 @@
+use std::net::SocketAddr;
 use async_std::{io, task};
 use async_std::io::{BufReadExt, WriteExt};
 use async_std::net::{TcpListener, TcpStream};
 use async_std::stream::StreamExt;
+use async_std::task::JoinHandle;
 
 const BUFFER_SIZE: usize = 1024;
 
@@ -18,32 +20,44 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut incoming = ipv4_incoming.merge(ipv6_incoming);
 
     while let Some(stream) = incoming.next().await {
-        let stream = stream?;
-        task::spawn(async {
-            process(stream).await.unwrap();
-        });
+        let _: JoinHandle<()> = match stream {
+            Ok(stream) => task::spawn(async {
+                match stream.peer_addr() {
+                    Ok(peer) => match process(&peer, stream).await {
+                        Ok(()) => (),
+                        Err(err) => {
+                            eprintln!("Disconnected `{peer}`: {err}")
+                        },
+                    },
+                    Err(err) => eprintln!("Failed to get peer: {err}"),
+                }
+            }),
+            Err(err) => {
+                eprintln!("Failed to get stream: {err}");
+                continue;
+            },
+        };
     }
     Ok(())
 }
 
-async fn process(stream: TcpStream) -> Result<(), Box<dyn std::error::Error>> {
-    let addr = stream.peer_addr()?;
-    eprintln!("Accepted from: {}", addr);
+async fn process(peer: &SocketAddr, stream: TcpStream) -> Result<(), Box<dyn std::error::Error>> {
+    eprintln!("Accepted from `{peer}`");
 
     let mut reader = io::BufReader::new(stream.clone());
     let mut writer = stream;
 
-    writer.write(addr.port().to_string().as_bytes()).await?;
+    writer.write(peer.port().to_string().as_bytes()).await?;
     writer.write("\r\n".as_bytes()).await?;
 
     let mut buffer = String::with_capacity(BUFFER_SIZE);
     while let Some(line) = get_next_line(&mut reader, &mut buffer).await? {
-        writer.write(blake3::hash(line.as_bytes()).to_hex().as_bytes()).await?;
+        writer.write(blake3::hash(line.trim_ascii_end().as_bytes()).to_hex().as_bytes()).await?;
         writer.write("\r\n".as_bytes()).await?;
         writer.flush().await?;
     }
 
-    eprintln!("Connection closed: {}", addr);
+    eprintln!("Connection closed `{peer}`");
     Ok(())
 }
 
