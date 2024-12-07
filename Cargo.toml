@@ -2,7 +2,22 @@
 name = "zero-trust-rps"
 version = "0.1.0"
 edition = "2021"
+default-run = "zero-trust-rps"
+
+[[bin]]
+name = "zero-trust-rps"
+path = "src/main.rs"
+
+[[bin]]
+name = "rps-server"
+path = "src/main_server.rs"
+
+[[bin]]
+name = "rps-client"
+path = "src/main_client.rs"
 
 [dependencies]
-async-std = {  version = "1.13.0", features = ["attributes", "unstable"] }
-blake3 = { version = "1.5.5"}
+async-std = { version = "1.13.0", features = ["attributes", "unstable"] }
+blake3 = { version = "1.5.5" }
+clap = { version = "4.5.23", features = ["derive"] }
+futures = "0.3.31"
