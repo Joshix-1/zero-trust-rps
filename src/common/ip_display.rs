@@ -3,13 +3,7 @@ use std::sync::LazyLock;
 use std::{fmt::Display, net::SocketAddr};
 
 #[cfg(not(debug_assertions))]
-static SECRET: LazyLock<[u8; 32]> = LazyLock::new(|| {
-    use rand::RngCore;
-
-    let mut data = [0; 32];
-    rand::thread_rng().fill_bytes(&mut data);
-    data
-});
+static SECRET: LazyLock<[u8; 32]> = LazyLock::new(|| super::utils::get_random_bytes());
 
 pub struct IpDisplay {
     addr: SocketAddr,

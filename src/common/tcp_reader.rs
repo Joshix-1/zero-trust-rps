@@ -31,7 +31,7 @@ pub enum GetNextMessageError {
 }
 
 #[inline]
-pub async fn get_next_message<'b, T: Deserialize<'b>>(
+pub(super) async fn get_next_message<'b, T: Deserialize<'b>>(
     reader: &mut io::BufReader<TcpStream>,
     buffer: &'b mut String,
 ) -> Result<Option<T>, GetNextMessageError> {

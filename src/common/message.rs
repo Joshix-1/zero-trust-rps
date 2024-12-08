@@ -9,19 +9,20 @@ pub const PROTOCOL_VERSION: Version = 0;
 #[allow(unused)]
 pub const CRATE_VERSION: &'static str = concat!("v", crate_version!());
 
-pub type RoomId = [u8; 4];
+pub type RoomId = u64;
 
 #[derive(Serialize, Deserialize, Debug)]
 pub enum Hash {
     B3sum(B3Hash),
 }
 
+pub type B3Key = [u8; blake3::KEY_LEN];
 const _: () = assert!(blake3::KEY_LEN == 32);
 #[derive(Serialize, Deserialize, Debug)]
 pub enum HashWithData {
     B3sum {
         hash: B3Hash,
-        key: [u8; blake3::KEY_LEN],
+        key: B3Key,
         data: String,
     },
 }
