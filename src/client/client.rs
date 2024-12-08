@@ -1,8 +1,13 @@
 use async_std::net::TcpStream;
+use read_stdin::prompt_until_ok;
+use uuid::Uuid;
 
-use crate::common::message::{ClientMessage, ServerMessage, PROTOCOL_VERSION};
+use crate::common::message::{
+    B3Key, ClientMessage, Hash, HashWithData, RoomId, ServerMessage, PROTOCOL_VERSION,
+};
 use crate::common::tcp_wrapper::TcpWrapper;
 use crate::common::tcp_writer::TcpWriterExt as _;
+use crate::common::utils::get_random_bytes;
 
 use super::ClientOptions;
 
@@ -13,6 +18,36 @@ pub async fn main(options: &ClientOptions) -> Result<(), Box<dyn std::error::Err
     let mut stream: TcpWrapper = stream.into();
 
     let _: () = confirm_connection(&mut stream).await?;
+
+    let user = Uuid::from_bytes(get_random_bytes());
+    eprintln!("Du: {user}");
+
+    let room_id: RoomId = prompt_until_ok("Room-Id: ");
+
+    stream
+        .write_message(ClientMessage::Join { room_id, user })
+        .await?;
+
+    let key: B3Key = get_random_bytes();
+    let data: String = prompt_until_ok("Rock/Paper/Scissors: ");
+
+    let hash = blake3::keyed_hash(&key, data.as_bytes());
+
+    stream
+        .write_message(ClientMessage::Play {
+            value: Hash::B3sum(hash),
+        })
+        .await?;
+
+    let _ = prompt_until_ok::<String>("Send confirm [Y]: ");
+
+    stream
+        .write_message(ClientMessage::ConfirmPlay(HashWithData::B3sum {
+            hash,
+            key,
+            data,
+        }))
+        .await?;
 
     while let Some(msg) = stream.get_next_message::<ServerMessage>().await? {
         println!("{:?}", msg);

@@ -29,28 +29,17 @@ pub enum HashWithData {
 
 #[derive(Serialize, Deserialize, Debug)]
 pub enum ClientMessage {
-    Ping {
-        c: u8,
-    },
-    Pong {
-        s: u8,
-    },
-    Join {
-        room_id: RoomId,
-        user: Uuid,
-        password: Uuid,
-    },
-    Play {
-        value: Hash,
-    },
+    Ping { c: u8 },
+    Pong { s: u8 },
+    Join { room_id: RoomId, user: Uuid },
+    Play { value: Hash },
     ConfirmPlay(HashWithData),
 }
 
 #[derive(Serialize, Deserialize, Debug)]
 pub struct UserMove {
-    value: Hash,
-    raw_data: String,
-    user: Uuid,
+    pub user: Uuid,
+    pub data: HashWithData,
 }
 
 #[derive(Serialize, Deserialize, Debug)]
