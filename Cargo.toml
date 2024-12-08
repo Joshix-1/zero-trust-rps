@@ -27,7 +27,7 @@ opt-level = "z"
 rand = { version = "0.8.5" }
 async-std = { version = "1.13.0", features = ["attributes", "unstable"] }
 uuid = { version = "1.11.0", features = ["serde"] }
-blake3 = { version = "1.5.5" }
+blake3 = { version = "1.5.5", features = ["serde"] }
 clap = { version = "4.5.23", features = ["derive", "cargo"] }
 futures = { version = "0.3.31", features = ["alloc"], default-features = false }
 serde = { version = "1.0.215", features = ["derive"] }

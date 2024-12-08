@@ -1,3 +1,4 @@
+use blake3::Hash as B3Hash;
 use clap::crate_version;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -12,7 +13,17 @@ pub type RoomId = [u8; 4];
 
 #[derive(Serialize, Deserialize, Debug)]
 pub enum Hash {
-    B3sum([u8; 32]),
+    B3sum(B3Hash),
+}
+
+const _: () = assert!(blake3::KEY_LEN == 32);
+#[derive(Serialize, Deserialize, Debug)]
+pub enum HashWithData {
+    B3sum {
+        hash: B3Hash,
+        key: [u8; blake3::KEY_LEN],
+        data: String,
+    },
 }
 
 #[derive(Serialize, Deserialize, Debug)]
@@ -31,10 +42,7 @@ pub enum ClientMessage {
     Play {
         value: Hash,
     },
-    ConfirmPlay {
-        value: Hash,
-        raw_data: String,
-    },
+    ConfirmPlay(HashWithData),
 }
 
 #[derive(Serialize, Deserialize, Debug)]
