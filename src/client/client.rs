@@ -94,6 +94,7 @@ pub async fn main(options: &ClientOptions) -> Result<(), Box<dyn std::error::Err
                             },
                         }
                     }
+                    return Ok(());
                 }
             };
         }
