@@ -27,6 +27,51 @@ pub enum HashWithData {
     },
 }
 
+impl HashWithData {
+    pub fn verify(&self) -> Result<(), String> {
+        match self {
+            HashWithData::B3sum { hash, key, data } => {
+                let real_hash = blake3::keyed_hash(&key, data.as_bytes());
+                if &real_hash != hash {
+                    Err(format!("Verifying {hash} failed. Got {real_hash}"))
+                } else {
+                    Ok(())
+                }
+            }
+        }
+    }
+
+    pub fn get_data(&self) -> &str {
+        match self {
+            HashWithData::B3sum {
+                hash: _,
+                key: _,
+                data,
+            } => data.as_str(),
+        }
+    }
+
+    pub fn get_secret(&self) -> &[u8] {
+        match self {
+            HashWithData::B3sum {
+                hash: _,
+                key,
+                data: _,
+            } => key.as_slice(),
+        }
+    }
+
+    pub fn get_hash(&self) -> String {
+        match self {
+            HashWithData::B3sum {
+                hash,
+                key: _,
+                data: _,
+            } => format!("{hash}"),
+        }
+    }
+}
+
 #[derive(Serialize, Deserialize, Debug)]
 pub enum ClientMessage {
     Ping { c: u8 },

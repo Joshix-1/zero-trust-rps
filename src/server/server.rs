@@ -6,7 +6,7 @@ use uuid::Uuid;
 
 use crate::common::ip_display::IpDisplay;
 use crate::common::message::{
-    ClientMessage, HashWithData, ServerMessage, UserMove, CRATE_VERSION, PROTOCOL_VERSION,
+    ClientMessage, ServerMessage, UserMove, CRATE_VERSION, PROTOCOL_VERSION,
 };
 use crate::common::tcp_wrapper::TcpWrapper;
 use crate::common::tcp_writer::TcpWriterExt;
@@ -65,6 +65,9 @@ async fn process<P: Display>(
                 }
                 uuid = Some(user);
                 eprintln!("User {user} joined {room_id}");
+                stream
+                    .write_message(ServerMessage::UserJoined { room_id, user })
+                    .await?;
             }
             ClientMessage::Play { value } => {
                 stream
@@ -74,16 +77,13 @@ async fn process<P: Display>(
                     })
                     .await?;
             }
-            ClientMessage::ConfirmPlay(HashWithData::B3sum { hash, key, data }) => {
-                let real_hash = blake3::keyed_hash(&key, data.as_bytes());
-                if real_hash != hash {
-                    Err(format!("Verifying {hash} failed. Got {real_hash}"))?
-                }
+            ClientMessage::ConfirmPlay(hash_with_data) => {
+                hash_with_data.verify()?;
                 stream
                     .write_message(ServerMessage::Result(
                         vec![UserMove {
                             user: uuid.ok_or_else(|| format!("Not yet joined"))?,
-                            data: HashWithData::B3sum { hash, key, data },
+                            data: hash_with_data,
                         }]
                         .into_iter()
                         .collect(),

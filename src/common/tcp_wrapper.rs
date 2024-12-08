@@ -31,6 +31,10 @@ impl TcpWrapper {
     ) -> Result<Option<T>, GetNextMessageError> {
         get_next_message(&mut self.reader, &mut self.buffer).await
     }
+
+    pub fn get_stream(&self) -> TcpStream {
+        self.writer.clone()
+    }
 }
 
 impl TcpWriterExt for TcpWrapper {
