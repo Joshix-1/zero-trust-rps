@@ -1,10 +1,8 @@
-use async_std::io::BufReader;
 use async_std::net::TcpStream;
 
-use crate::common::constants::BUFFER_SIZE;
 use crate::common::message::{ClientMessage, ServerMessage, PROTOCOL_VERSION};
+use crate::common::tcp_wrapper::TcpWrapper;
 use crate::common::tcp_writer::TcpWriterExt as _;
-use crate::common::utils::get_next_message;
 
 use super::ClientOptions;
 
@@ -12,16 +10,14 @@ pub async fn main(options: &ClientOptions) -> Result<(), Box<dyn std::error::Err
     eprintln!("Connecting to {}", options.address);
     let stream = TcpStream::connect(options.address).await?;
 
-    let mut reader = BufReader::new(stream.clone());
-    let mut writer = stream.clone();
-    let mut buffer = String::with_capacity(BUFFER_SIZE);
+    let mut stream: TcpWrapper = stream.into();
 
-    let _: () = confirm_connection(&mut writer, &mut reader, &mut buffer).await?;
+    let _: () = confirm_connection(&mut stream).await?;
 
-    while let Some(msg) = get_next_message::<ServerMessage>(&mut reader, &mut buffer).await? {
+    while let Some(msg) = stream.get_next_message::<ServerMessage>().await? {
         println!("{:?}", msg);
         let _: () = match msg {
-            ServerMessage::Ping { s } => writer.write_message(ClientMessage::Pong { s }).await?,
+            ServerMessage::Ping { s } => stream.write_message(ClientMessage::Pong { s }).await?,
             _ => (),
         };
     }
@@ -29,12 +25,8 @@ pub async fn main(options: &ClientOptions) -> Result<(), Box<dyn std::error::Err
     Ok(())
 }
 
-async fn confirm_connection(
-    writer: &mut TcpStream,
-    reader: &mut BufReader<TcpStream>,
-    buffer: &mut String,
-) -> Result<(), Box<dyn std::error::Error>> {
-    let server_version = match get_next_message::<ServerMessage>(reader, buffer).await? {
+async fn confirm_connection(stream: &mut TcpWrapper) -> Result<(), Box<dyn std::error::Error>> {
+    let server_version = match stream.get_next_message::<ServerMessage>().await? {
         Some(ServerMessage::Hello(vprot, vcrate)) => {
             if vprot == PROTOCOL_VERSION {
                 vcrate
@@ -49,11 +41,11 @@ async fn confirm_connection(
     };
 
     let random_num = rand::random();
-    writer
+    stream
         .write_message(ClientMessage::Ping { c: random_num })
         .await?;
 
-    match get_next_message::<ServerMessage>(reader, buffer).await? {
+    match stream.get_next_message::<ServerMessage>().await? {
         Some(ServerMessage::Pong { c }) if c == random_num => {
             eprintln!("Connected to Server ({server_version})");
             Ok(())

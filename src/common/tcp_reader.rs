@@ -8,7 +8,7 @@ use thiserror::Error;
 use super::constants::BUFFER_SIZE;
 
 #[inline]
-pub async fn get_next_line<'b>(
+async fn get_next_line<'b>(
     reader: &mut io::BufReader<TcpStream>,
     buffer: &'b mut String,
 ) -> io::Result<Option<&'b str>> {
