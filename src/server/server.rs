@@ -5,7 +5,7 @@ use async_std::{io, task};
 use std::net::SocketAddr;
 
 use crate::common::constants::BUFFER_SIZE;
-use crate::common::message::{ClientMessage, ServerMessage};
+use crate::common::message::{ClientMessage, ServerMessage, CRATE_VERSION, PROTOCOL_VERSION};
 use crate::common::tcp_writer::TcpWriterExt;
 use crate::common::utils::get_next_message;
 
@@ -43,7 +43,7 @@ async fn process(peer: &SocketAddr, stream: TcpStream) -> Result<(), Box<dyn std
     let mut writer = stream;
 
     writer
-        .write_message(ServerMessage::Ping { s: rand::random() })
+        .write_message(ServerMessage::Hello(PROTOCOL_VERSION, CRATE_VERSION.into()))
         .await?;
 
     let mut buffer = String::with_capacity(BUFFER_SIZE);

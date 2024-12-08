@@ -1,5 +1,12 @@
+use clap::crate_version;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
+
+type Version = u32;
+// INCREASE on BREAKING CHANGE
+pub const PROTOCOL_VERSION: Version = 0;
+#[allow(unused)]
+pub const CRATE_VERSION: &'static str = concat!("v", crate_version!());
 
 pub type RoomId = [u8; 4];
 
@@ -39,6 +46,7 @@ pub struct UserMove {
 
 #[derive(Serialize, Deserialize, Debug)]
 pub enum ServerMessage {
+    Hello(Version, String),
     Ping { s: u8 },
     Pong { c: u8 },
     UserJoined { room_id: RoomId, user: Uuid },

@@ -1,5 +1,7 @@
-use async_std::{io, net::TcpStream};
-use futures::AsyncBufReadExt as _;
+use async_std::{
+    io::{self, BufReadExt as _},
+    net::TcpStream,
+};
 use serde::Deserialize;
 use thiserror::Error;
 
