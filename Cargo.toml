@@ -16,6 +16,13 @@ path = "src/main_server.rs"
 name = "rps-client"
 path = "src/main_client.rs"
 
+[profile.release]
+codegen-units = 1
+panic = "abort"
+strip = true
+lto = true
+opt-level = "z"
+
 [dependencies]
 rand = { version = "0.8.5" }
 async-std = { version = "1.13.0", features = ["attributes", "unstable"] }
