@@ -2,9 +2,10 @@ use async_std::net::TcpStream;
 use async_std::stream::StreamExt;
 use async_std::task::JoinHandle;
 use async_std::{io, task};
-use std::net::SocketAddr;
+use std::fmt::Display;
 
 use crate::common::constants::BUFFER_SIZE;
+use crate::common::ip_display::IpDisplay;
 use crate::common::message::{ClientMessage, ServerMessage, CRATE_VERSION, PROTOCOL_VERSION};
 use crate::common::tcp_writer::TcpWriterExt;
 use crate::common::utils::get_next_message;
@@ -18,12 +19,15 @@ pub async fn main(options: &ServerOptions) -> Result<(), Box<dyn std::error::Err
         let _: JoinHandle<()> = match stream {
             Ok(stream) => task::spawn(async {
                 match stream.peer_addr() {
-                    Ok(peer) => match process(&peer, stream).await {
-                        Ok(()) => (),
-                        Err(err) => {
-                            eprintln!("Disconnected `{peer}`: {err}")
-                        }
-                    },
+                    Ok(peer) => {
+                        let peer: IpDisplay = peer.into();
+                        match process(&peer, stream).await {
+                            Ok(()) => (),
+                            Err(err) => {
+                                eprintln!("Disconnected `{peer}`: {err}")
+                            }
+                        };
+                    }
                     Err(err) => eprintln!("Failed to get peer: {err}"),
                 }
             }),
@@ -36,7 +40,10 @@ pub async fn main(options: &ServerOptions) -> Result<(), Box<dyn std::error::Err
     Ok(())
 }
 
-async fn process(peer: &SocketAddr, stream: TcpStream) -> Result<(), Box<dyn std::error::Error>> {
+async fn process<P: Display>(
+    peer: &P,
+    stream: TcpStream,
+) -> Result<(), Box<dyn std::error::Error>> {
     eprintln!("Accepted from `{peer}`");
 
     let mut reader = io::BufReader::new(stream.clone());
