@@ -24,6 +24,7 @@ async fn for_each_stream<
     Fut: Future<Output = Result<(), Box<dyn std::error::Error>>> + 'a,
     F: Fn(TcpStream) -> Fut,
 >(
+    name: &'static str,
     room_id: &RoomId,
     streams: TcpStreams<P>,
     rooms: Rooms<P>,
@@ -40,7 +41,7 @@ async fn for_each_stream<
                 }
             };
 
-            eprintln!("Calling fun for {peer} in room {room_id}");
+            eprintln!("Calling {name} for {peer} in room {room_id}");
             fun(stream).await?;
         }
     }
@@ -83,6 +84,7 @@ pub(crate) async fn process<P: Display + Eq + std::hash::Hash + Clone>(
                 room = Some(room_id);
                 eprintln!("User {user} joined {room_id}");
                 for_each_stream(
+                    "user_joined",
                     &room_id,
                     streams.clone(),
                     rooms.clone(),
@@ -96,6 +98,7 @@ pub(crate) async fn process<P: Display + Eq + std::hash::Hash + Clone>(
             }
             ClientMessage::Play { value } => {
                 for_each_stream(
+                    "user_played",
                     &room.ok_or_else(|| format!("{peer} not yet in room"))?,
                     streams.clone(),
                     rooms.clone(),
@@ -113,6 +116,7 @@ pub(crate) async fn process<P: Display + Eq + std::hash::Hash + Clone>(
             ClientMessage::ConfirmPlay(hash_with_data) => {
                 hash_with_data.verify()?;
                 for_each_stream(
+                    "send_result",
                     &room.ok_or_else(|| format!("{peer} not yet in room"))?,
                     streams.clone(),
                     rooms.clone(),
@@ -135,7 +139,7 @@ pub(crate) async fn process<P: Display + Eq + std::hash::Hash + Clone>(
                 )
                 .await?;
 
-                eprintln!("Sent result tos `{peer}`");
+                eprintln!("Sent result to `{peer}`");
             }
             _ => (),
         };

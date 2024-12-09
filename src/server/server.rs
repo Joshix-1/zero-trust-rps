@@ -40,13 +40,22 @@ pub async fn main(options: &ServerOptions) -> Result<(), Box<dyn std::error::Err
                             // CLEAN UP
                             {
                                 let mut guard = rooms.lock().await;
-                                for value in guard.values_mut() {
+                                let mut empty_keys = Vec::new();
+                                for (key, value) in guard.iter_mut() {
                                     value.remove(&peer);
+                                    if value.len() == 0 {
+                                        empty_keys.push(*key);
+                                    }
                                 }
+                                for key in empty_keys {
+                                    guard.remove(&key);
+                                }
+                                eprintln!("ROOMS: {:?}", *guard);
                             };
                             {
                                 let mut guard = streams.lock().await;
                                 (*guard).remove(&peer);
+                                eprintln!("STREAMS: {:?}", *guard);
                             };
                         }
                         Err(err) => eprintln!("Failed to get peer: {err}"),
