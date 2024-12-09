@@ -24,9 +24,9 @@ async fn get_next_line<'b>(
 
 #[derive(Error, Debug)]
 pub enum GetNextMessageError {
-    #[error("io error")]
+    #[error("io error: {:?}", .0)]
     IoErr(#[from] io::Error),
-    #[error("invalid json")]
+    #[error("invalid json: {:?}", .0)]
     JsonErr(#[from] serde_json::Error),
 }
 

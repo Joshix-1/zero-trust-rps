@@ -19,11 +19,11 @@ use super::ClientOptions;
 
 #[derive(thiserror::Error, Debug)]
 enum Error {
-    #[error("error")]
+    #[error("{}", .0)]
     Err(String),
-    #[error("failed to get next message")]
+    #[error("{:?}", .0)]
     GNME(#[from] GetNextMessageError),
-    #[error("io error")]
+    #[error("{:?}", .0)]
     IO(#[from] std::io::Error),
 }
 
