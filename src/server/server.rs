@@ -55,7 +55,7 @@ pub async fn main(options: &ServerOptions) -> Result<(), Box<dyn std::error::Err
                             {
                                 let mut guard = streams.lock().await;
                                 (*guard).remove(&peer);
-                                eprintln!("STREAMS: {:?}", *guard);
+                                eprintln!("STREAMS: {:?}", guard.keys());
                             };
                         }
                         Err(err) => eprintln!("Failed to get peer: {err}"),
