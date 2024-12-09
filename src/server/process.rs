@@ -129,8 +129,6 @@ pub(crate) async fn process<P: Display + Eq + std::hash::Hash + Clone>(
                 .await?;
 
                 eprintln!("Sent result tos `{peer}`");
-
-                return Ok(());
             }
             _ => (),
         };
