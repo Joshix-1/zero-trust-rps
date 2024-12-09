@@ -32,78 +32,90 @@ pub async fn main(options: &ClientOptions) -> Result<(), Box<dyn std::error::Err
         .write_message(ClientMessage::Join { room_id, user })
         .await?;
 
-    let key: B3Key = get_random_bytes();
-    let data: String = prompt_until_ok("Rock/Paper/Scissors (str): ");
+    loop {
+        let key: B3Key = get_random_bytes();
+        let data: String = prompt_until_ok("Rock/Paper/Scissors (str): ");
 
-    let data = data.trim_end().to_owned();
+        let data = data.trim_end().to_owned();
 
-    let hash = blake3::keyed_hash(&key, data.as_bytes());
+        let hash = blake3::keyed_hash(&key, data.as_bytes());
 
-    stream
-        .write_message(ClientMessage::Play {
-            value: Hash::B3sum(hash),
-        })
-        .await?;
+        stream
+            .write_message(ClientMessage::Play {
+                value: Hash::B3sum(hash),
+            })
+            .await?;
 
-    let mut writer = stream.get_stream();
+        let mut writer = stream.get_stream();
 
-    let confirm_play = async {
-        eprintln!("Send confirm on new line input");
+        let confirm_play = async {
+            eprintln!("Send confirm on new line input");
 
-        {
-            let mut buffer = String::new();
-            let stdin = stdin();
-            stdin.read_line(&mut buffer).await?;
-        }
+            {
+                let mut buffer = String::new();
+                let stdin = stdin();
+                stdin.read_line(&mut buffer).await?;
+            }
 
-        writer
-            .write_message(ClientMessage::ConfirmPlay(HashWithData::B3sum {
-                hash,
-                key,
-                data,
-            }))
-            .await
-    };
+            writer
+                .write_message(ClientMessage::ConfirmPlay(HashWithData::B3sum {
+                    hash,
+                    key,
+                    data,
+                }))
+                .await
+        };
 
-    let print_messages = async {
-        while let Some(msg) = stream.get_next_message::<ServerMessage>().await? {
-            let _: () = match msg {
-                ServerMessage::Ping { s } => {
-                    stream.write_message(ClientMessage::Pong { s }).await?
-                }
-                ServerMessage::UserJoined { room_id, user } => eprintln!("{user} joined {room_id}"),
-                ServerMessage::UserPlayed {
-                    value: Hash::B3sum(hash),
-                    user,
-                } => eprintln!("{user} played {hash}"),
-                ServerMessage::Hello(_, _) => unreachable!("Hello not acceptable now"),
-                ServerMessage::Pong { c: _ } => unreachable!("Pong can only follow Ping"),
-                ServerMessage::Result(moves) => {
-                    for m in moves {
-                        match m {
-                            UserMove { user, data } => match data.verify() {
-                                Ok(()) => eprintln!(
-                                    "  {user} played: {} (secret: `{:?}` hash: `{}`)",
-                                    data.get_data(),
-                                    data.get_secret(),
-                                    data.get_hash(),
-                                ),
-                                Err(err) => {
-                                    eprintln!("  {user} tried to play {}: ({err})", data.get_data())
-                                }
-                            },
+        let print_messages = async {
+            let mut play_count = 0;
+            while let Some(msg) = stream.get_next_message::<ServerMessage>().await? {
+                let _: () = match msg {
+                    ServerMessage::Ping { s } => {
+                        stream.write_message(ClientMessage::Pong { s }).await?
+                    }
+                    ServerMessage::UserJoined { room_id, user } => {
+                        eprintln!("{user} joined {room_id}")
+                    }
+                    ServerMessage::UserPlayed {
+                        value: Hash::B3sum(hash),
+                        user,
+                    } => {
+                        play_count += 1usize;
+                        eprintln!("{user} played {hash}")
+                    }
+                    ServerMessage::Hello(_, _) => unreachable!("Hello not acceptable now"),
+                    ServerMessage::Pong { c: _ } => unreachable!("Pong can only follow Ping"),
+                    ServerMessage::Result(moves) => {
+                        play_count = play_count.saturating_sub(moves.len());
+                        for m in moves {
+                            match m {
+                                UserMove { user, data } => match data.verify() {
+                                    Ok(()) => eprintln!(
+                                        "  {user} played: {} (secret: `{:?}` hash: `{}`)",
+                                        data.get_data(),
+                                        data.get_secret(),
+                                        data.get_hash(),
+                                    ),
+                                    Err(err) => {
+                                        eprintln!(
+                                            "  {user} tried to play {}: ({err})",
+                                            data.get_data()
+                                        )
+                                    }
+                                },
+                            }
+                        }
+                        if play_count == 0 {
+                            return Ok(());
                         }
                     }
-                    return Ok(());
-                }
-            };
-        }
-        Result::<(), Box<dyn std::error::Error>>::Ok(())
-    };
+                };
+            }
+            Result::<(), Box<dyn std::error::Error>>::Ok(())
+        };
 
-    try_join(confirm_play, print_messages).await?;
-
-    Ok(())
+        try_join(confirm_play, print_messages).await?;
+    }
 }
 
 async fn confirm_connection(stream: &mut TcpWrapper) -> Result<(), Box<dyn std::error::Error>> {
