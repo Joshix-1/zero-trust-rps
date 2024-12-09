@@ -65,7 +65,7 @@ pub(crate) async fn process<P: Display + Eq + std::hash::Hash + Clone>(
     let mut room: Option<RoomId> = None;
 
     while let Some(msg) = stream.get_next_message::<ClientMessage>().await? {
-        println!("{peer}: {msg:?}");
+        eprintln!("{peer}: {msg:?}");
         let _: () = match msg {
             ClientMessage::Ping { c } => {
                 stream.write_message(ServerMessage::Pong { c }).await?;
