@@ -1,0 +1,141 @@
+use std::{
+    collections::{HashMap, HashSet},
+    fmt::Display,
+    future::Future,
+    sync::Arc,
+};
+
+use async_std::{net::TcpStream, sync::Mutex};
+use uuid::Uuid;
+
+use crate::common::{
+    message::{ClientMessage, RoomId, ServerMessage, UserMove, CRATE_VERSION, PROTOCOL_VERSION},
+    tcp_wrapper::TcpWrapper,
+    tcp_writer::TcpWriterExt,
+};
+
+type ArcMut<T> = Arc<Mutex<T>>;
+pub(crate) type TcpStreams<K> = ArcMut<HashMap<K, TcpStream>>;
+pub(crate) type Rooms<K> = ArcMut<HashMap<RoomId, HashSet<K>>>;
+
+async fn for_each_stream<
+    'a,
+    P: Display + Eq + std::hash::Hash + Clone,
+    Fut: Future<Output = Result<(), Box<dyn std::error::Error>>> + 'a,
+    F: Fn(TcpStream) -> Fut,
+>(
+    room_id: &RoomId,
+    streams: TcpStreams<P>,
+    rooms: Rooms<P>,
+    fun: F,
+) -> Result<(), Box<dyn std::error::Error>> {
+    if let Some(set) = rooms.lock().await.get(room_id) {
+        for peer in set.iter() {
+            let stream = {
+                let mut guard = streams.lock().await;
+                if let Some(stream) = guard.get_mut(&peer) {
+                    stream.clone()
+                } else {
+                    continue;
+                }
+            };
+
+            fun(stream).await?;
+        }
+    }
+
+    Ok(())
+}
+
+pub(crate) async fn process<P: Display + Eq + std::hash::Hash + Clone>(
+    peer: &P,
+    mut stream: TcpWrapper,
+    streams: TcpStreams<P>,
+    rooms: Rooms<P>,
+) -> Result<(), Box<dyn std::error::Error>> {
+    eprintln!("Accepted from `{peer}`");
+
+    stream
+        .write_message(ServerMessage::Hello(PROTOCOL_VERSION, CRATE_VERSION.into()))
+        .await?;
+
+    let mut uuid: Option<Uuid> = None;
+    let mut room: Option<RoomId> = None;
+
+    while let Some(msg) = stream.get_next_message::<ClientMessage>().await? {
+        println!("{peer}: {msg:?}");
+        let _: () = match msg {
+            ClientMessage::Ping { c } => {
+                stream.write_message(ServerMessage::Pong { c }).await?;
+            }
+            ClientMessage::Join { room_id, user } => {
+                if uuid.is_some() || room.is_some() {
+                    Err("Already joined")?
+                }
+                uuid = Some(user);
+                room = Some(room_id);
+                eprintln!("User {user} joined {room_id}");
+                for_each_stream(
+                    &room_id,
+                    streams.clone(),
+                    rooms.clone(),
+                    move |mut stream| async move {
+                        stream
+                            .write_message(ServerMessage::UserJoined { room_id, user })
+                            .await
+                    },
+                )
+                .await?;
+            }
+            ClientMessage::Play { value } => {
+                for_each_stream(
+                    &room.ok_or_else(|| format!("{peer} not yet in room"))?,
+                    streams.clone(),
+                    rooms.clone(),
+                    move |mut stream| async move {
+                        stream
+                            .write_message(ServerMessage::UserPlayed {
+                                value,
+                                user: uuid.ok_or_else(|| format!("Not yet joined"))?,
+                            })
+                            .await
+                    },
+                )
+                .await?;
+            }
+            ClientMessage::ConfirmPlay(hash_with_data) => {
+                hash_with_data.verify()?;
+                for_each_stream(
+                    &room.ok_or_else(|| format!("{peer} not yet in room"))?,
+                    streams.clone(),
+                    rooms.clone(),
+                    move |mut stream| {
+                        let hash_with_data = hash_with_data.clone();
+                        let future = async move {
+                            stream
+                                .write_message(ServerMessage::Result(
+                                    vec![UserMove {
+                                        user: uuid.ok_or_else(|| format!("Not yet joined"))?,
+                                        data: hash_with_data,
+                                    }]
+                                    .into_iter()
+                                    .collect(),
+                                ))
+                                .await
+                        };
+                        future
+                    },
+                )
+                .await?;
+
+                eprintln!("Sent result tos `{peer}`");
+
+                return Ok(());
+            }
+            _ => (),
+        };
+    }
+
+    eprintln!("Connection closed `{peer}`");
+    Ok(())
+}

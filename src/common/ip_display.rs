@@ -5,6 +5,7 @@ use std::{fmt::Display, net::SocketAddr};
 #[cfg(not(debug_assertions))]
 static SECRET: LazyLock<[u8; 32]> = LazyLock::new(|| super::utils::get_random_bytes());
 
+#[derive(PartialEq, Eq, Hash, Clone, Copy)]
 pub struct IpDisplay {
     addr: SocketAddr,
 }
