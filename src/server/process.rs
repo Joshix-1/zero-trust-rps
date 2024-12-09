@@ -40,6 +40,7 @@ async fn for_each_stream<
                 }
             };
 
+            eprintln!("Calling fun for {peer} in room {room_id}");
             fun(stream).await?;
         }
     }
@@ -72,6 +73,12 @@ pub(crate) async fn process<P: Display + Eq + std::hash::Hash + Clone>(
                 if uuid.is_some() || room.is_some() {
                     Err("Already joined")?
                 }
+                rooms
+                    .lock()
+                    .await
+                    .entry(room_id)
+                    .or_insert_with(HashSet::new)
+                    .insert(peer.clone());
                 uuid = Some(user);
                 room = Some(room_id);
                 eprintln!("User {user} joined {room_id}");

@@ -86,10 +86,8 @@ pub async fn main(options: &ClientOptions) -> Result<(), Box<dyn std::error::Err
         });
 
         let print_messages = async {
-            println!("messages");
             let mut play_count = 0;
             while let Some(msg) = stream.get_next_message::<ServerMessage>().await? {
-                println!("{msg:?}");
                 let _: () = match msg {
                     ServerMessage::Ping { s } => {
                         stream.write_message(ClientMessage::Pong { s }).await?
