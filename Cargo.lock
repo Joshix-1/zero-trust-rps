@@ -1091,12 +1091,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "read-stdin"
-version = "1.1.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5ad612fd0f19a9d97ef34e4aaf208e035adce357667b2584ab24a0a90b1272a0"
-
-[[package]]
 name = "redox_syscall"
 version = "0.5.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1359,6 +1353,16 @@ dependencies = [
  "sharded-slab",
  "thread_local",
  "tracing-core",
+]
+
+[[package]]
+name = "tui-input"
+version = "0.11.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e5d1733c47f1a217b7deff18730ff7ca4ecafc5771368f715ab072d679a36114"
+dependencies = [
+ "ratatui",
+ "unicode-width 0.2.0",
 ]
 
 [[package]]
@@ -1630,10 +1634,10 @@ dependencies = [
  "futures",
  "rand",
  "ratatui",
- "read-stdin",
  "serde",
  "serde_json",
  "thiserror",
+ "tui-input",
  "uuid",
 ]
 

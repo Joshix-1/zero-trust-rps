@@ -4,6 +4,8 @@ use fixed_len_str::fixed_len_str;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+use super::b3::Blake3Hash;
+
 type Version = u32;
 // INCREASE on BREAKING CHANGE
 pub const PROTOCOL_VERSION: Version = 0;
@@ -22,6 +24,12 @@ const _: () = assert!(blake3::KEY_LEN == 32);
 
 fixed_len_str!(20);
 
+impl Blake3Hash for FixedStr20 {
+    fn hash_keyed(&self, key: &B3Key) -> B3Hash {
+        blake3::keyed_hash(key, self.trim_end_matches(|b| b == '\0').as_bytes())
+    }
+}
+
 #[derive(Serialize, Deserialize, Debug, Clone, Copy)]
 pub enum HashWithData {
     B3sum {
@@ -35,7 +43,8 @@ impl HashWithData {
     pub fn verify(&self) -> Result<(), String> {
         match self {
             HashWithData::B3sum { hash, key, data } => {
-                let real_hash = blake3::keyed_hash(&key, data.as_bytes());
+                let real_hash = data.hash_keyed(key);
+
                 if &real_hash != hash {
                     Err(format!("Verifying {hash} failed. Got {real_hash}"))
                 } else {
