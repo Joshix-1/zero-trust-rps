@@ -1,10 +1,12 @@
+use std::future::Future;
+
 use async_std::{io::BufReader, net::TcpStream};
 use serde::Deserialize;
 
+use super::super::constants::BUFFER_SIZE;
 use super::{
-    constants::BUFFER_SIZE,
-    tcp_reader::{get_next_message, GetNextMessageError},
-    tcp_writer::TcpWriterExt,
+    reader::{get_next_message, GetNextMessageError},
+    writer::TcpWriterExt,
 };
 
 pub struct TcpWrapper {
@@ -25,15 +27,23 @@ impl From<TcpStream> for TcpWrapper {
 }
 
 impl TcpWrapper {
+    pub fn get_stream(&self) -> TcpStream {
+        self.writer.clone()
+    }
+}
+
+pub trait TcpReaderExt {
+    fn get_next_message<'b, T: Deserialize<'b>>(
+        &'b mut self,
+    ) -> impl Future<Output = Result<Option<T>, GetNextMessageError>>;
+}
+
+impl TcpReaderExt for TcpWrapper {
     #[inline]
-    pub async fn get_next_message<'b, T: Deserialize<'b>>(
+    async fn get_next_message<'b, T: Deserialize<'b>>(
         &'b mut self,
     ) -> Result<Option<T>, GetNextMessageError> {
         get_next_message(&mut self.reader, &mut self.buffer).await
-    }
-
-    pub fn get_stream(&self) -> TcpStream {
-        self.writer.clone()
     }
 }
 

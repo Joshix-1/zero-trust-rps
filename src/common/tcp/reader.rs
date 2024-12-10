@@ -5,7 +5,7 @@ use async_std::{
 use serde::Deserialize;
 use thiserror::Error;
 
-use super::constants::BUFFER_SIZE;
+use super::super::constants::BUFFER_SIZE;
 
 #[inline]
 async fn get_next_line<'b>(

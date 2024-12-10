@@ -10,8 +10,7 @@ use uuid::Uuid;
 
 use crate::common::{
     message::{ClientMessage, RoomId, ServerMessage, UserMove, CRATE_VERSION, PROTOCOL_VERSION},
-    tcp_wrapper::TcpWrapper,
-    tcp_writer::TcpWriterExt,
+    tcp::*,
 };
 
 type ArcMut<T> = Arc<Mutex<T>>;

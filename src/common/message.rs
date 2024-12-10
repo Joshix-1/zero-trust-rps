@@ -1,5 +1,6 @@
 use blake3::Hash as B3Hash;
 use clap::crate_version;
+use fixed_len_str::fixed_len_str;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -18,12 +19,15 @@ pub enum Hash {
 
 pub type B3Key = [u8; blake3::KEY_LEN];
 const _: () = assert!(blake3::KEY_LEN == 32);
-#[derive(Serialize, Deserialize, Debug, Clone)]
+
+fixed_len_str!(20);
+
+#[derive(Serialize, Deserialize, Debug, Clone, Copy)]
 pub enum HashWithData {
     B3sum {
         hash: B3Hash,
         key: B3Key,
-        data: String,
+        data: FixedStr20,
     },
 }
 
@@ -47,7 +51,7 @@ impl HashWithData {
                 hash: _,
                 key: _,
                 data,
-            } => data.as_str(),
+            } => data.as_ref().trim_end_matches(|p| p == '\0'),
         }
     }
 
@@ -81,7 +85,7 @@ pub enum ClientMessage {
     ConfirmPlay(HashWithData),
 }
 
-#[derive(Serialize, Deserialize, Debug)]
+#[derive(Serialize, Deserialize, Debug, Clone, Copy)]
 pub struct UserMove {
     pub user: Uuid,
     pub data: HashWithData,
