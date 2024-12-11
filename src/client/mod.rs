@@ -4,6 +4,7 @@ mod event;
 mod handlers;
 mod init;
 mod options;
+mod tcp;
 mod tui;
 mod ui;
 

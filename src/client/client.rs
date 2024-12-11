@@ -1,3 +1,6 @@
+use std::time::Duration;
+
+use async_std::task::spawn;
 use ratatui::prelude::CrosstermBackend;
 use ratatui::Terminal;
 use reader::GetNextMessageError;
@@ -5,6 +8,7 @@ use reader::GetNextMessageError;
 use super::app::App;
 use super::event::{Event, EventHandler};
 use super::handlers::handle_key_events;
+use super::tcp::read_server_messages;
 use super::tui::Tui;
 use crate::client::app::RpsState;
 use crate::common::tcp::*;
@@ -20,7 +24,10 @@ pub async fn main(options: &ClientOptions) -> Result<(), Box<dyn std::error::Err
     // Initialize the terminal user interface.
     let backend = CrosstermBackend::new(std::io::stdout());
     let terminal = Terminal::new(backend)?;
-    let events = EventHandler::new(stream, 250);
+    let events = EventHandler::new(Duration::from_millis(250));
+
+    let server_msg = spawn(read_server_messages(stream, events.get_sender()));
+
     let mut tui = Tui::new(terminal, events);
     tui.init()?;
 
@@ -79,24 +86,10 @@ pub async fn main(options: &ClientOptions) -> Result<(), Box<dyn std::error::Err
             }
         }
     }
-
     // Exit the user interface.
     tui.exit()?;
+
+    server_msg.await?;
+
     Ok(())
-}
-
-#[derive(thiserror::Error, Debug)]
-enum Error {
-    #[error("{}", .0)]
-    Err(String),
-    #[error("{:?}", .0)]
-    GNME(#[from] GetNextMessageError),
-    #[error("{:?}", .0)]
-    IO(#[from] std::io::Error),
-}
-
-impl From<Box<dyn std::error::Error>> for Error {
-    fn from(value: Box<dyn std::error::Error>) -> Self {
-        Error::Err(format!("{value:?}"))
-    }
 }

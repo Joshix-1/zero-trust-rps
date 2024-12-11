@@ -1,6 +1,7 @@
 use std::future::Future;
 
 use async_std::{io::BufReader, net::TcpStream};
+use futures::Stream;
 use serde::Deserialize;
 
 use super::super::constants::BUFFER_SIZE;
@@ -35,15 +36,15 @@ impl TcpWrapper {
 pub trait TcpReaderExt {
     fn get_next_message<'b, T: Deserialize<'b>>(
         &'b mut self,
-    ) -> impl Future<Output = Result<Option<T>, GetNextMessageError>>;
+    ) -> impl Future<Output = Result<Option<T>, GetNextMessageError>> + Unpin;
 }
 
 impl TcpReaderExt for TcpWrapper {
     #[inline]
-    async fn get_next_message<'b, T: Deserialize<'b>>(
+    fn get_next_message<'b, T: Deserialize<'b>>(
         &'b mut self,
-    ) -> Result<Option<T>, GetNextMessageError> {
-        get_next_message(&mut self.reader, &mut self.buffer).await
+    ) -> impl Future<Output = Result<Option<T>, GetNextMessageError>> + Unpin {
+        Box::pin(get_next_message(&mut self.reader, &mut self.buffer))
     }
 }
 

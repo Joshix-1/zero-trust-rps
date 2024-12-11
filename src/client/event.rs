@@ -1,7 +1,7 @@
-use std::{pin::pin, time::Duration};
+use std::{future::Future, pin::pin, process::Output, time::Duration};
 
 use async_std::{
-    channel::{unbounded, Receiver, Sender},
+    channel::{unbounded, Receiver, RecvError, Sender},
     stream::StreamExt,
 };
 use crossterm::event::{Event as CrosstermEvent, KeyEvent, MouseEvent};
@@ -9,7 +9,7 @@ use futures::FutureExt;
 use uuid::Uuid;
 
 use crate::common::{
-    message::{self, ClientMessage, RoomId, ServerMessage, UserMove},
+    message::{self, RoomId, ServerMessage, UserMove},
     result::DynResult,
     tcp::*,
 };
@@ -47,18 +47,15 @@ pub struct EventHandler {
 
 impl EventHandler {
     /// Constructs a new instance of [`EventHandler`].
-    pub fn new(p_tcp_stream: TcpWrapper, tick_rate: u64) -> Self {
-        let tick_rate = Duration::from_millis(tick_rate);
+    pub fn new(tick_rate: Duration) -> Self {
         let (sender, receiver) = unbounded();
         let _sender = sender.clone();
         let handler = async_std::task::spawn(async move {
             let mut reader = crossterm::event::EventStream::new();
             let mut interval = async_std::stream::interval(tick_rate);
-            let mut tcp_writer = p_tcp_stream.get_stream();
-            let mut tcp_stream = pin!(p_tcp_stream);
+
             loop {
                 let mut crossterm_event = reader.next().fuse();
-                let mut tcp_event = pin!(tcp_stream.get_next_message::<ServerMessage>().fuse());
                 let mut timer = interval.next().fuse();
 
                 // _ = _sender.closed() => {
@@ -67,18 +64,6 @@ impl EventHandler {
                 futures::select! {
                   _ = timer => {
                     _sender.send(Event::Tick).await.unwrap();
-                  },
-                  msg = tcp_event => {
-                      if let Ok(Some(msg)) = msg {
-                          match msg {
-                              ServerMessage::Hello(_, _) => panic!("unexpected hello"),
-                              ServerMessage::Ping { s } => tcp_writer.write_message(ClientMessage::Pong { s }).await.unwrap(),
-                              ServerMessage::Pong { c: _ }  => panic!("unexpected pong"),
-                              ServerMessage::UserJoined { room_id, user } => _sender.send(Event::ServerEvent(ServerEvent::UserJoined {room_id, user })).await.unwrap(),
-                              ServerMessage::UserPlayed { value, user } => _sender.send(Event::ServerEvent(ServerEvent::UserPlayed {value, user })).await.unwrap(),
-                              ServerMessage::Result(moves) => _sender.send(Event::ServerEvent(ServerEvent::Result(moves))).await.unwrap(),
-                          }
-                      }
                   },
                   evt = crossterm_event => {
                         if let Some(Ok(evt)) = evt {
@@ -113,11 +98,11 @@ impl EventHandler {
         }
     }
 
-    /// Receive the next event from the handler thread.
-    ///
-    /// This function will always block the current thread if
-    /// there is no data available and it's possible for more data to be sent.
-    pub async fn next(&mut self) -> DynResult<Event> {
-        Ok(self.receiver.recv().await?)
+    pub fn next<'a>(&'a mut self) -> impl Future<Output = Result<Event, RecvError>> + 'a {
+        self.receiver.recv()
+    }
+
+    pub fn get_sender(&self) -> Sender<Event> {
+        self.sender.clone()
     }
 }
