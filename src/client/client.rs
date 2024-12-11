@@ -1,9 +1,8 @@
 use std::time::Duration;
 
 use async_std::task::spawn;
-use ratatui::prelude::CrosstermBackend;
+use ratatui::prelude::{Backend, CrosstermBackend};
 use ratatui::Terminal;
-use reader::GetNextMessageError;
 
 use super::app::App;
 use super::event::{Event, EventHandler};
@@ -11,6 +10,7 @@ use super::handlers::handle_key_events;
 use super::tcp::read_server_messages;
 use super::tui::Tui;
 use crate::client::app::RpsState;
+use crate::common::result::DynResult;
 use crate::common::tcp::*;
 
 use super::ClientOptions;
@@ -26,19 +26,29 @@ pub async fn main(options: &ClientOptions) -> Result<(), Box<dyn std::error::Err
     let terminal = Terminal::new(backend)?;
     let events = EventHandler::new(Duration::from_millis(250));
 
-    let server_msg = spawn(read_server_messages(stream, events.get_sender()));
+    let _ = spawn(read_server_messages(stream, events.get_sender()));
 
     let mut tui = Tui::new(terminal, events);
     tui.init()?;
 
+    let result = run_main_loop(&mut app, &mut tui).await;
+
+    // Exit the user interface.
+    tui.exit()?;
+
+    result
+}
+
+#[inline]
+async fn run_main_loop<B: Backend>(app: &mut App, tui: &mut Tui<B>) -> DynResult<()> {
     // Start the main loop.
     while app.running {
         // Render the user interface.
-        tui.draw(&mut app)?;
+        tui.draw(app)?;
         // Handle events.
         match tui.events.next().await? {
             Event::Tick => app.tick(),
-            Event::Key(key_event) => handle_key_events(key_event, &mut app).await?,
+            Event::Key(key_event) => handle_key_events(key_event, app).await?,
             Event::Mouse(_) => {}
             Event::Resize(_, _) => {}
             Event::ServerEvent(evt) => {
@@ -86,10 +96,6 @@ pub async fn main(options: &ClientOptions) -> Result<(), Box<dyn std::error::Err
             }
         }
     }
-    // Exit the user interface.
-    tui.exit()?;
-
-    server_msg.await?;
 
     Ok(())
 }
