@@ -71,8 +71,12 @@ pub(crate) async fn process<P: Display + Eq + std::hash::Hash + Clone>(
                 stream.write_message(ServerMessage::Pong { c }).await?;
             }
             ClientMessage::Join { room_id, user } => {
-                if uuid.is_some() || room.is_some() {
-                    Err("Already joined")?
+                if let Some(old_room_id) = room {
+                    // remove from old room
+                    if let Some(set) = rooms.lock().await.get_mut(&old_room_id) {
+                        set.remove(&peer);
+                    }
+                    // TODO: room update??
                 }
                 rooms
                     .lock()
