@@ -55,6 +55,7 @@ pub fn render(app: &mut App, frame: &mut Frame) {
                     RpsState::Played => "send confirm.",
                     RpsState::Confirmed => "continue.",
                 }),
+                Span::raw(format!("  {}", app.user)),
             ],
             Style::default(),
         ),
