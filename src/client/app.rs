@@ -1,9 +1,9 @@
-use async_std::net::TcpStream;
+use async_std::channel::{SendError, Sender};
 use tui_input::Input;
 use uuid::Uuid;
 
 use crate::common::{
-    message::{B3Key, FixedStr20, RoomId},
+    message::{B3Key, ClientMessage, FixedStr20, RoomId},
     utils::get_random_bytes,
 };
 
@@ -32,29 +32,30 @@ pub struct App {
 
     pub input: Input,
     pub input_mode: InputMode,
-    pub tcp_stream: TcpStream,
 
     pub state: RpsState,
 
     pub secret: B3Key,
     pub curr_play: FixedStr20,
     pub room: Option<RoomId>,
+
+    cmesg_send: Sender<ClientMessage>,
 }
 
 impl App {
     /// Constructs a new instance of [`App`].
-    pub fn new(tcp_stream: TcpStream) -> Self {
+    pub fn new(cmesg_send: Sender<ClientMessage>) -> Self {
         Self {
             running: true,
             user: Uuid::from_bytes(get_random_bytes()),
             messages: vec![],
             input: Input::default(),
             input_mode: InputMode::Editing,
-            tcp_stream,
             state: RpsState::BeforeRoom,
             secret: get_random_bytes(),
             curr_play: FixedStr20::new([0; 20]).unwrap(),
             room: None,
+            cmesg_send,
         }
     }
 
@@ -64,5 +65,9 @@ impl App {
     /// Set running to false to quit the application.
     pub fn quit(&mut self) {
         self.running = false;
+    }
+
+    pub async fn request(&self, msg: ClientMessage) -> Result<(), SendError<ClientMessage>> {
+        self.cmesg_send.send(msg).await
     }
 }

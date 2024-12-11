@@ -1,6 +1,6 @@
 pub mod reader;
 mod wrapper;
-mod writer;
+pub mod writer;
 
 pub use wrapper::TcpReaderExt;
 pub use wrapper::TcpWrapper;

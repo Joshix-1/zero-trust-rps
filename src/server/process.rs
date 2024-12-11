@@ -10,6 +10,7 @@ use uuid::Uuid;
 
 use crate::common::{
     message::{ClientMessage, RoomId, ServerMessage, UserMove, CRATE_VERSION, PROTOCOL_VERSION},
+    result::DynResult,
     tcp::*,
 };
 
@@ -20,7 +21,7 @@ pub(crate) type Rooms<K> = ArcMut<HashMap<RoomId, HashSet<K>>>;
 async fn for_each_stream<
     'a,
     P: Display + Eq + std::hash::Hash + Clone,
-    Fut: Future<Output = Result<(), Box<dyn std::error::Error>>> + 'a,
+    Fut: Future<Output = DynResult<()>> + 'a,
     F: Fn(TcpStream) -> Fut,
 >(
     name: &'static str,
@@ -28,7 +29,7 @@ async fn for_each_stream<
     streams: TcpStreams<P>,
     rooms: Rooms<P>,
     fun: F,
-) -> Result<(), Box<dyn std::error::Error>> {
+) -> DynResult<()> {
     if let Some(set) = rooms.lock().await.get(room_id) {
         for peer in set.iter() {
             let stream = {
@@ -88,9 +89,9 @@ pub(crate) async fn process<P: Display + Eq + std::hash::Hash + Clone>(
                     streams.clone(),
                     rooms.clone(),
                     move |mut stream| async move {
-                        stream
+                        Ok(stream
                             .write_message(ServerMessage::UserJoined { room_id, user })
-                            .await
+                            .await?)
                     },
                 )
                 .await?;
@@ -102,12 +103,12 @@ pub(crate) async fn process<P: Display + Eq + std::hash::Hash + Clone>(
                     streams.clone(),
                     rooms.clone(),
                     move |mut stream| async move {
-                        stream
+                        Ok(stream
                             .write_message(ServerMessage::UserPlayed {
                                 value,
                                 user: uuid.ok_or_else(|| format!("Not yet joined"))?,
                             })
-                            .await
+                            .await?)
                     },
                 )
                 .await?;
@@ -122,7 +123,7 @@ pub(crate) async fn process<P: Display + Eq + std::hash::Hash + Clone>(
                     move |mut stream| {
                         let hash_with_data = hash_with_data.clone();
                         let future = async move {
-                            stream
+                            Ok(stream
                                 .write_message(ServerMessage::Result(
                                     vec![UserMove {
                                         user: uuid.ok_or_else(|| format!("Not yet joined"))?,
@@ -131,7 +132,7 @@ pub(crate) async fn process<P: Display + Eq + std::hash::Hash + Clone>(
                                     .into_iter()
                                     .collect(),
                                 ))
-                                .await
+                                .await?)
                         };
                         future
                     },

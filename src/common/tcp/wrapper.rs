@@ -1,10 +1,10 @@
 use std::future::Future;
 
 use async_std::{io::BufReader, net::TcpStream};
-use futures::Stream;
 use serde::Deserialize;
 
 use super::super::constants::BUFFER_SIZE;
+use super::writer::WriteMessageError;
 use super::{
     reader::{get_next_message, GetNextMessageError},
     writer::TcpWriterExt,
@@ -53,7 +53,7 @@ impl TcpWriterExt for TcpWrapper {
     fn write_message<T: serde::Serialize>(
         &mut self,
         value: T,
-    ) -> impl std::future::Future<Output = Result<(), Box<dyn std::error::Error>>> {
+    ) -> impl std::future::Future<Output = Result<(), WriteMessageError>> {
         self.writer.write_message(value)
     }
 }

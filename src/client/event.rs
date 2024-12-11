@@ -1,4 +1,4 @@
-use std::{future::Future, pin::pin, process::Output, time::Duration};
+use std::{future::Future, time::Duration};
 
 use async_std::{
     channel::{unbounded, Receiver, RecvError, Sender},
@@ -8,11 +8,7 @@ use crossterm::event::{Event as CrosstermEvent, KeyEvent, MouseEvent};
 use futures::FutureExt;
 use uuid::Uuid;
 
-use crate::common::{
-    message::{self, RoomId, ServerMessage, UserMove},
-    result::DynResult,
-    tcp::*,
-};
+use crate::common::message::{self, RoomId, UserMove};
 
 /// Terminal events.
 #[derive(Clone, Debug)]
@@ -22,8 +18,10 @@ pub enum Event {
     /// Key press.
     Key(KeyEvent),
     /// Mouse click/scroll.
+    #[expect(unused)]
     Mouse(MouseEvent),
     /// Terminal resize.
+    #[expect(unused)]
     Resize(u16, u16),
     ServerEvent(ServerEvent),
 }
@@ -42,6 +40,7 @@ pub struct EventHandler {
     /// Event receiver channel.
     receiver: Receiver<Event>,
     /// Event handler thread.
+    #[expect(unused)]
     handler: async_std::task::JoinHandle<()>,
 }
 

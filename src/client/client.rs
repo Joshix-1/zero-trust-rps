@@ -1,5 +1,6 @@
 use std::time::Duration;
 
+use async_std::channel::unbounded;
 use async_std::task::spawn;
 use ratatui::prelude::{Backend, CrosstermBackend};
 use ratatui::Terminal;
@@ -7,26 +8,28 @@ use ratatui::Terminal;
 use super::app::App;
 use super::event::{Event, EventHandler};
 use super::handlers::handle_key_events;
-use super::tcp::read_server_messages;
+use super::tcp::{read_server_messages, send_messages};
 use super::tui::Tui;
 use crate::client::app::RpsState;
 use crate::common::result::DynResult;
-use crate::common::tcp::*;
 
 use super::ClientOptions;
 
 pub async fn main(options: &ClientOptions) -> Result<(), Box<dyn std::error::Error>> {
     let stream = super::init::initialize_connection(options).await?;
 
+    let (cmsg_send, cmesg_recv) = unbounded();
+
     // Create an application.
-    let mut app = App::new(stream.get_stream());
+    let mut app = App::new(cmsg_send.clone());
 
     // Initialize the terminal user interface.
     let backend = CrosstermBackend::new(std::io::stdout());
     let terminal = Terminal::new(backend)?;
     let events = EventHandler::new(Duration::from_millis(250));
 
-    let _ = spawn(read_server_messages(stream, events.get_sender()));
+    let _ = spawn(send_messages(stream.get_stream(), cmesg_recv));
+    let _ = spawn(read_server_messages(stream, events.get_sender(), cmsg_send));
 
     let mut tui = Tui::new(terminal, events);
     tui.init()?;

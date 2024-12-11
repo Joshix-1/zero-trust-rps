@@ -4,7 +4,6 @@ use crate::{
         b3::Blake3Hash,
         message::{ClientMessage, FixedStr20, Hash, HashWithData},
         result::DynResult,
-        tcp::TcpWriterExt,
         utils::get_random_bytes,
     },
 };
@@ -40,12 +39,11 @@ pub async fn handle_key_events(key_event: KeyEvent, app: &mut App) -> DynResult<
                 use super::app::RpsState::*;
                 match app.state {
                     BeforeRoom => {
-                        app.tcp_stream
-                            .write_message(ClientMessage::Join {
-                                room_id: app.input.value().parse().unwrap_or(0),
-                                user: app.user,
-                            })
-                            .await?;
+                        app.request(ClientMessage::Join {
+                            room_id: app.input.value().parse().unwrap_or(0),
+                            user: app.user,
+                        })
+                        .await?;
                     }
                     InRoom => {
                         app.secret = get_random_bytes();
@@ -61,22 +59,20 @@ pub async fn handle_key_events(key_event: KeyEvent, app: &mut App) -> DynResult<
 
                         let hash = app.curr_play.hash_keyed(&app.secret);
 
-                        app.tcp_stream
-                            .write_message(ClientMessage::Play {
-                                value: Hash::B3sum(hash),
-                            })
-                            .await?;
+                        app.request(ClientMessage::Play {
+                            value: Hash::B3sum(hash),
+                        })
+                        .await?;
                     }
                     Played => {
                         let hash = app.curr_play.hash_keyed(&app.secret);
 
-                        app.tcp_stream
-                            .write_message(ClientMessage::ConfirmPlay(HashWithData::B3sum {
-                                hash,
-                                key: app.secret,
-                                data: app.curr_play,
-                            }))
-                            .await?;
+                        app.request(ClientMessage::ConfirmPlay(HashWithData::B3sum {
+                            hash,
+                            key: app.secret,
+                            data: app.curr_play,
+                        }))
+                        .await?;
                     }
                     Confirmed => app.state = RpsState::InRoom,
                 }
