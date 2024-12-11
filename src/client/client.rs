@@ -1,7 +1,10 @@
+use std::io::Stdout;
+use std::pin::pin;
 use std::time::Duration;
 
 use async_std::channel::unbounded;
 use async_std::task::spawn;
+use futures::pin_mut;
 use ratatui::prelude::{Backend, CrosstermBackend};
 use ratatui::Terminal;
 
@@ -15,31 +18,55 @@ use crate::common::result::DynResult;
 
 use super::ClientOptions;
 
-pub async fn main(options: &ClientOptions) -> Result<(), Box<dyn std::error::Error>> {
+pub async fn main(options: &ClientOptions) -> DynResult<()> {
     let stream = super::init::initialize_connection(options).await?;
 
     let (cmsg_send, cmesg_recv) = unbounded();
 
     // Create an application.
-    let mut app = App::new(cmsg_send.clone());
+    let mut app = pin!(App::new(cmsg_send.clone()));
 
     // Initialize the terminal user interface.
     let backend = CrosstermBackend::new(std::io::stdout());
     let terminal = Terminal::new(backend)?;
     let events = EventHandler::new(Duration::from_millis(250));
 
-    let _ = spawn(send_messages(stream.get_stream(), cmesg_recv));
-    let _ = spawn(read_server_messages(stream, events.get_sender(), cmsg_send));
+    let tcp_fut = futures::future::select(
+        spawn(send_messages(stream.get_stream(), cmesg_recv)),
+        spawn(read_server_messages(stream, events.get_sender(), cmsg_send)),
+    );
 
     let mut tui = Tui::new(terminal, events);
     tui.init()?;
 
-    let result = run_main_loop(&mut app, &mut tui).await;
+    let main_loop_fut = async {
+        let res = run_main_loop(&mut app, &mut tui).await;
+        tui.exit()?;
+        res
+    };
+
+    pin_mut!(main_loop_fut);
+
+    let result = futures::future::select(main_loop_fut, tcp_fut).await;
 
     // Exit the user interface.
-    tui.exit()?;
+    // tui.exit()?;
+    // TODO: SHOW CURSOR AGAIN LIKE tui.exit()
+    Tui::<CrosstermBackend<Stdout>>::reset()?;
 
-    result
+    use futures::future::Either::*;
+
+    Ok(match result {
+        Left((res, _)) => res?,
+        Right((Left((res, _)), _)) => {
+            eprintln!("Disconnected");
+            res?
+        }
+        Right((Right((res, _)), _)) => {
+            eprintln!("Disconnected");
+            res?
+        }
+    })
 }
 
 #[inline]

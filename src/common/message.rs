@@ -60,16 +60,6 @@ impl HashWithData {
         }
     }
 
-    pub fn get_secret(&self) -> &[u8] {
-        match self {
-            HashWithData::B3sum {
-                hash: _,
-                key,
-                data: _,
-            } => key.as_slice(),
-        }
-    }
-
     pub fn get_hash(&self) -> String {
         match self {
             HashWithData::B3sum {

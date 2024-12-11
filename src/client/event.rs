@@ -23,6 +23,7 @@ pub enum Event {
     /// Terminal resize.
     #[expect(unused)]
     Resize(u16, u16),
+    /// Message from the server
     ServerEvent(ServerEvent),
 }
 
