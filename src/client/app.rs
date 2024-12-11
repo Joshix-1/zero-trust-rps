@@ -8,6 +8,8 @@ use crate::common::{
     utils::get_random_bytes,
 };
 
+use super::ClientOptions;
+
 #[derive(Debug)]
 pub enum InputMode {
     Normal,
@@ -33,6 +35,7 @@ pub struct App {
 
     pub input: Input,
     pub input_mode: InputMode,
+    pub hide_inputs: bool,
 
     pub state: RpsState,
 
@@ -45,7 +48,7 @@ pub struct App {
 
 impl App {
     /// Constructs a new instance of [`App`].
-    pub fn new(cmesg_send: Sender<ClientMessage>) -> Self {
+    pub fn new(cmesg_send: Sender<ClientMessage>, opts: &ClientOptions) -> Self {
         Self {
             running: true,
             user: Uuid::from_bytes(get_random_bytes()),
@@ -57,6 +60,7 @@ impl App {
             curr_play: FixedStr20::new([0; 20]).unwrap(),
             room: None,
             cmesg_send,
+            hide_inputs: opts.hide_inputs,
         }
     }
 

@@ -12,4 +12,6 @@ const DEFAULT_SOCKE_ADDR: SocketAddr = SocketAddr::new(LOCALHOST4, DEFAULT_PORT)
 pub struct ClientOptions {
     #[arg(long, default_value_t = DEFAULT_SOCKE_ADDR)]
     pub address: SocketAddr,
+    #[arg(long, default_value_t = false)]
+    pub hide_inputs: bool,
 }

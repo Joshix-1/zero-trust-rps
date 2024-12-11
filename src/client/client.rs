@@ -24,7 +24,7 @@ pub async fn main(options: &ClientOptions) -> DynResult<()> {
     let (cmsg_send, cmesg_recv) = unbounded();
 
     // Create an application.
-    let mut app = pin!(App::new(cmsg_send.clone()));
+    let mut app = pin!(App::new(cmsg_send.clone(), options));
 
     // Initialize the terminal user interface.
     let backend = CrosstermBackend::new(std::io::stdout());

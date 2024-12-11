@@ -67,13 +67,19 @@ pub fn render(app: &mut App, frame: &mut Frame) {
     let width = chunks[0].width.max(3) - 3; // keep 2 for borders and 1 for cursor
 
     let scroll = app.input.visual_scroll(width as usize);
-    let input = Paragraph::new(app.input.value())
-        .style(match app.input_mode {
-            InputMode::Normal => Style::default(),
-            InputMode::Editing => Style::default().fg(Color::Yellow),
-        })
-        .scroll((0, scroll as u16))
-        .block(Block::default().borders(Borders::ALL).title("Input"));
+    // hide input value
+    let input = if app.hide_inputs {
+        Paragraph::new(app.input.value().chars().map(|_| '*').collect::<String>())
+    } else {
+        Paragraph::new(app.input.value())
+    }
+    .style(match app.input_mode {
+        InputMode::Normal => Style::default(),
+        InputMode::Editing => Style::default().fg(Color::Yellow),
+    })
+    .scroll((0, scroll as u16))
+    .block(Block::default().borders(Borders::ALL).title("Input"));
+
     frame.render_widget(input, chunks[1]);
     match app.input_mode {
         InputMode::Normal =>
