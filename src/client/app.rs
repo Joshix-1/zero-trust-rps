@@ -3,7 +3,8 @@ use tui_input::Input;
 use uuid::Uuid;
 
 use crate::common::{
-    message::{B3Key, ClientMessage, FixedStr20, RoomId},
+    blake3::B3Key,
+    message::{ClientMessage, FixedStr20, RoomId},
     utils::get_random_bytes,
 };
 

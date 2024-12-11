@@ -1,14 +1,13 @@
-use blake3::Hash as B3Hash;
 use clap::crate_version;
 use fixed_len_str::fixed_len_str;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use super::b3::Blake3Hash;
+use super::blake3::{B3Hash, B3Key, Blake3Hash};
 
 type Version = u32;
 // INCREASE on BREAKING CHANGE
-pub const PROTOCOL_VERSION: Version = 0;
+pub const PROTOCOL_VERSION: Version = 1;
 #[allow(unused)]
 pub const CRATE_VERSION: &'static str = concat!("v", crate_version!());
 
@@ -19,14 +18,11 @@ pub enum Hash {
     B3sum(B3Hash),
 }
 
-pub type B3Key = [u8; blake3::KEY_LEN];
-const _: () = assert!(blake3::KEY_LEN == 32);
-
 fixed_len_str!(20);
 
 impl Blake3Hash for FixedStr20 {
     fn hash_keyed(&self, key: &B3Key) -> B3Hash {
-        blake3::keyed_hash(key, self.trim_end_matches(|b| b == '\0').as_bytes())
+        blake3::keyed_hash(key, self.trim_end_matches(|b| b == '\0').as_bytes()).into()
     }
 }
 

@@ -1,7 +1,7 @@
 use crate::{
     client::app::RpsState,
     common::{
-        b3::Blake3Hash,
+        blake3::Blake3Hash,
         message::{ClientMessage, FixedStr20, Hash, HashWithData},
         result::DynResult,
         utils::get_random_bytes,

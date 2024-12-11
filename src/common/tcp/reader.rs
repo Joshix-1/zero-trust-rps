@@ -2,7 +2,7 @@ use async_std::{
     io::{self, BufReadExt as _},
     net::TcpStream,
 };
-use serde::Deserialize;
+use serde::de::DeserializeOwned;
 use thiserror::Error;
 
 use super::super::constants::BUFFER_SIZE;
@@ -31,9 +31,9 @@ pub enum GetNextMessageError {
 }
 
 #[inline]
-pub(super) async fn get_next_message<'b, T: Deserialize<'b>>(
+pub(super) async fn get_next_message<T: DeserializeOwned>(
     reader: &mut io::BufReader<TcpStream>,
-    buffer: &'b mut String,
+    buffer: &mut String,
 ) -> Result<Option<T>, GetNextMessageError> {
     Ok(if let Some(data) = get_next_line(reader, buffer).await? {
         Some(serde_json::from_str(data)?)
