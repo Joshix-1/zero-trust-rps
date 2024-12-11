@@ -44,6 +44,7 @@ pub async fn handle_key_events(key_event: KeyEvent, app: &mut App) -> DynResult<
                             user: app.user,
                         })
                         .await?;
+                        app.input.reset();
                     }
                     InRoom => {
                         app.secret = get_random_bytes();
@@ -63,6 +64,7 @@ pub async fn handle_key_events(key_event: KeyEvent, app: &mut App) -> DynResult<
                             value: Hash::B3sum(hash),
                         })
                         .await?;
+                        app.input.reset();
                     }
                     Played => {
                         let hash = app.curr_play.hash_keyed(&app.secret);
@@ -76,7 +78,6 @@ pub async fn handle_key_events(key_event: KeyEvent, app: &mut App) -> DynResult<
                     }
                     Confirmed => app.state = RpsState::InRoom,
                 }
-                app.input.reset();
             }
             KeyCode::Esc => {
                 app.input_mode = InputMode::Normal;
