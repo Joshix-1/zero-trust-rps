@@ -22,6 +22,11 @@ enum Commands {
 
 #[async_std::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    println!("is_debug:{}", shadow_rs::is_debug());
+    println!("branch:{}", shadow_rs::branch());
+    println!("tag:{}", shadow_rs::tag());
+    println!("git_clean:{}", shadow_rs::git_clean());
+    println!("git_status_file:{}", shadow_rs::git_status_file());
     let cli = Cli::parse();
 
     match &cli.command {

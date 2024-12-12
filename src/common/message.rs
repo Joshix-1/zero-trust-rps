@@ -1,15 +1,15 @@
-use clap::crate_version;
 use fixed_len_str::fixed_len_str;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use super::blake3::{B3Hash, B3Key, Blake3Hash};
+use super::{
+    blake3::{B3Hash, B3Key, Blake3Hash},
+    constants::CommitHash,
+};
 
 type Version = u32;
 // INCREASE on BREAKING CHANGE
 pub const PROTOCOL_VERSION: Version = 1;
-#[allow(unused)]
-pub const CRATE_VERSION: &'static str = concat!("v", crate_version!());
 
 pub type RoomId = u64;
 
@@ -88,7 +88,7 @@ pub struct UserMove {
 
 #[derive(Serialize, Deserialize, Debug)]
 pub enum ServerMessage {
-    Hello(Version, String),
+    Hello(Version, String, CommitHash),
     Ping { s: u8 },
     Pong { c: u8 },
     UserJoined { room_id: RoomId, user: Uuid },

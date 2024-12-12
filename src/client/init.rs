@@ -16,10 +16,10 @@ pub async fn initialize_connection(
 
     let mut stream: TcpWrapper = stream.into();
 
-    let server_version = match stream.get_next_message::<ServerMessage>().await? {
-        Some(ServerMessage::Hello(vprot, vcrate)) => {
+    let (server_version, hash) = match stream.get_next_message::<ServerMessage>().await? {
+        Some(ServerMessage::Hello(vprot, vcrate, hash)) => {
             if vprot == PROTOCOL_VERSION {
-                vcrate
+                (vcrate, hash)
             } else {
                 Err(format!(
                     "Server ({vcrate}) using unsupported protocol {vprot}"
@@ -37,7 +37,7 @@ pub async fn initialize_connection(
 
     match stream.get_next_message::<ServerMessage>().await? {
         Some(ServerMessage::Pong { c }) if c == random_num => {
-            eprintln!("Connected to Server ({server_version})");
+            eprintln!("Connected to Server ({server_version}, {hash})");
             Ok(stream)
         }
         Some(other) => Err(format!("Got unexpected second message: {other:?}"))?,

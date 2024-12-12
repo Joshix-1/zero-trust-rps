@@ -3,7 +3,10 @@ use std::{
     str,
 };
 
+use const_format::assertcp_eq;
 use serde::{de::Visitor, Deserialize, Serialize};
+
+use super::utils::bytes_equal;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct OwnedHexStr<const LEN: usize, const HLEN: usize> {
@@ -36,33 +39,46 @@ impl<const LEN: usize, const HLEN: usize> OwnedHexStr<LEN, HLEN> {
         OwnedHexStr { hex_str }
     }
 
+    #[allow(dead_code)]
+    pub(crate) const fn from_hex_str(string: &str) -> Self {
+        let string = string.as_bytes();
+        assert!(HLEN == string.len());
+
+        let mut hex_str = [0; HLEN];
+
+        let mut i = 0;
+
+        loop {
+            assert!(string[i].is_ascii_hexdigit());
+            hex_str[i] = string[i];
+            i += 1;
+            if i == HLEN {
+                break;
+            }
+        }
+
+        OwnedHexStr { hex_str }
+    }
+
     pub const fn as_str(&self) -> &str {
+        #[cfg(debug_assertions)]
+        {
+            assert!(self.hex_str.is_ascii());
+            let mut i = 0;
+            loop {
+                assert!(self.hex_str[i].is_ascii_hexdigit());
+                i += 1;
+                if i == HLEN {
+                    break;
+                }
+            }
+        }
         unsafe { str::from_utf8_unchecked(&self.hex_str) }
     }
 
     #[expect(dead_code)]
     const fn equals_to(self, string: &str) -> bool {
-        if string.len() != HLEN {
-            return false;
-        }
-
-        if !string.is_ascii() {
-            return false;
-        }
-
-        let bytes = string.as_bytes();
-
-        let mut i = 0;
-        loop {
-            if bytes[i] != self.hex_str[i] {
-                break false;
-            }
-
-            i += 1;
-            if i == LEN {
-                break true;
-            }
-        }
+        bytes_equal(&self.hex_str, string.as_bytes())
     }
 }
 
@@ -72,12 +88,18 @@ impl<I: Into<[u8; LEN]>, const LEN: usize, const HLEN: usize> From<I> for OwnedH
     }
 }
 
-const _: () = assert!(OwnedHexStr::<2, 4>::from_bytes([42, 233]).equals_to("2ae9"));
-const _: () = assert!(OwnedHexStr::<2, 4>::from_bytes([0, 255]).equals_to("00ff"));
-const _: () = assert!(OwnedHexStr::<2, 4>::from_bytes([10, 9]).equals_to("0a09"));
-const _: () = assert!(OwnedHexStr::<2, 4>::from_bytes([16, 15]).equals_to("100f"));
-const _: () = assert!(OwnedHexStr::<2, 4>::from_bytes([175, 154]).equals_to("affe"));
-const _: () = assert!(OwnedHexStr::<2, 4>::from_bytes([222, 173]).equals_to("dead"));
+macro_rules! owned_hex_str {
+    ($arr:expr) => {
+        OwnedHexStr::<{ $arr.len() }, { $arr.len() * 2 }>::from_bytes($arr)
+    };
+}
+
+assertcp_eq!(owned_hex_str!([175, 254]).as_str(), "affe");
+assertcp_eq!(owned_hex_str!([222, 173]).as_str(), "dead");
+assertcp_eq!(owned_hex_str!([42, 233]).as_str(), "2ae9");
+assertcp_eq!(owned_hex_str!([0, 255]).as_str(), "00ff");
+assertcp_eq!(owned_hex_str!([10, 9]).as_str(), "0a09");
+assertcp_eq!(owned_hex_str!([16, 15]).as_str(), "100f");
 
 impl<const LEN: usize, const HLEN: usize> AsRef<str> for OwnedHexStr<LEN, HLEN> {
     fn as_ref(&self) -> &str {

@@ -30,7 +30,7 @@ pub async fn read_server_messages(
     use crate::common::message::ServerMessage::*;
     while let Some(msg) = tcp.get_next_message::<ServerMessage>().await? {
         match msg {
-            Hello(_, _) => return Err(ReadMessagesError::UnexpectedServerMessage("hello")),
+            Hello(_, _, _) => return Err(ReadMessagesError::UnexpectedServerMessage("hello")),
             Pong { c: _ } => return Err(ReadMessagesError::UnexpectedServerMessage("pong")),
             Ping { s } => tcp_sender.send(ClientMessage::Pong { s }).await?,
             UserJoined { room_id, user } => {

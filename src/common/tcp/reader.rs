@@ -35,9 +35,15 @@ pub(super) async fn get_next_message<T: DeserializeOwned>(
     reader: &mut io::BufReader<TcpStream>,
     buffer: &mut String,
 ) -> Result<Option<T>, GetNextMessageError> {
-    Ok(if let Some(data) = get_next_line(reader, buffer).await? {
-        Some(serde_json::from_str(data)?)
+    if let Some(data) = get_next_line(reader, buffer).await? {
+        match serde_json::from_str(data) {
+            Err(err) => {
+                eprintln!("Failed to parse {data:?}");
+                Err(err.into())
+            }
+            Ok(val) => Ok(val),
+        }
     } else {
-        None
-    })
+        Ok(None)
+    }
 }

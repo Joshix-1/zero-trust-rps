@@ -9,7 +9,8 @@ use async_std::{net::TcpStream, sync::Mutex};
 use uuid::Uuid;
 
 use crate::common::{
-    message::{ClientMessage, RoomId, ServerMessage, UserMove, CRATE_VERSION, PROTOCOL_VERSION},
+    constants::{COMMIT_HASH, CRATE_VERSION},
+    message::{ClientMessage, RoomId, ServerMessage, UserMove, PROTOCOL_VERSION},
     result::DynResult,
     tcp::*,
 };
@@ -58,7 +59,11 @@ pub(crate) async fn process<P: Display + Eq + std::hash::Hash + Clone>(
     eprintln!("Accepted from `{peer}`");
 
     stream
-        .write_message(ServerMessage::Hello(PROTOCOL_VERSION, CRATE_VERSION.into()))
+        .write_message(ServerMessage::Hello(
+            PROTOCOL_VERSION,
+            CRATE_VERSION.into(),
+            COMMIT_HASH,
+        ))
         .await?;
 
     let mut uuid: Option<Uuid> = None;
