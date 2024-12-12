@@ -1,10 +1,7 @@
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
 use clap::crate_version;
-use const_format::{assertcp_eq, concatcp, str_splice_out};
-use shadow_rs::shadow;
-
-use crate::common::utils::strings_equal;
+use shadow_rs::{concatcp, shadow};
 
 use super::hex::OwnedHexStr;
 
@@ -23,23 +20,29 @@ pub const CRATE_VERSION: &'static str = concat!("v", crate_version!());
 shadow!(build);
 
 pub type CommitHash = OwnedHexStr<32, 64>;
-pub const COMMIT_HASH: CommitHash = {
-    const HEAD: &'static str = include_str!("../../.git/HEAD");
-    const REFPRE: &'static str = "ref: refs/heads/";
-    const HASH: &'static str = if strings_equal(str_splice_out!(HEAD, REFPRE.len().., ""), REFPRE) {
-        const BRANCH: &'static str = str_splice_out!(HEAD, ..REFPRE.len(), "").trim_ascii_end();
-        const FILE_PATH: &'static str = concatcp!("../../.git/refs/heads/", BRANCH);
-        assertcp_eq!(
-            BRANCH,
-            "main",
-            "Branch needs to be main. Can't open {} dynamically at compile time.",
-            FILE_PATH
-        );
-        include_str!("../../.git/refs/heads/main").trim_ascii_end()
+pub const COMMIT_HASH: CommitHash = CommitHash::from_hex_str(build::COMMIT_HASH);
+
+const TAG_BRANCH: &'static str = {
+    if build::TAG.len() != 0 {
+        concatcp!("\ntag:          ", build::TAG)
+    } else if build::BRANCH.len() != 0 {
+        concatcp!("\nbranch:       ", build::BRANCH)
     } else {
-        HEAD.trim_ascii_end()
-    };
-    CommitHash::from_hex_str(HASH)
+        ""
+    }
 };
 
-pub const FULL_VERSION: &'static str = build::CLAP_LONG_VERSION;
+pub const CLAP_LONG_VERSION: &'static str = concatcp!(
+    CRATE_VERSION,
+    TAG_BRANCH,
+    "\ncommit:       ",
+    COMMIT_HASH.as_str(),
+    "\nbuild time:   ",
+    build::BUILD_TIME_3339,
+    "\nbuild arch:   ",
+    build::BUILD_TARGET_ARCH,
+    "\nbuild target: ",
+    build::BUILD_TARGET,
+    "\nrust version: ",
+    build::RUST_VERSION,
+);

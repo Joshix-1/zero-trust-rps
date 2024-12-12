@@ -40,3 +40,6 @@ fixed_len_str = { version = "0.3.3", features = ["serde_support"] }
 tui-input = "0.11.1"
 const_format = { version = "0.2.34", features = ["assertcp"] }
 shadow-rs = "0.36.0"
+
+[build-dependencies]
+shadow-rs = "0.36.0"

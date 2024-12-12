@@ -6,8 +6,6 @@ use std::{
 use const_format::assertcp_eq;
 use serde::{de::Visitor, Deserialize, Serialize};
 
-use super::utils::bytes_equal;
-
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct OwnedHexStr<const LEN: usize, const HLEN: usize> {
     hex_str: [u8; HLEN],
@@ -74,11 +72,6 @@ impl<const LEN: usize, const HLEN: usize> OwnedHexStr<LEN, HLEN> {
             }
         }
         unsafe { str::from_utf8_unchecked(&self.hex_str) }
-    }
-
-    #[expect(dead_code)]
-    const fn equals_to(self, string: &str) -> bool {
-        bytes_equal(&self.hex_str, string.as_bytes())
     }
 }
 

@@ -2,13 +2,16 @@ pub mod client;
 pub mod common;
 pub mod server;
 
+use crate::common::constants::CLAP_LONG_VERSION;
 use clap::{Parser, Subcommand};
 use client::ClientOptions;
+use common::constants::CRATE_VERSION;
 use server::ServerOptions;
 
 #[derive(Parser)]
-#[command(version, about, long_about = None)]
+#[command(about, long_about = None)]
 #[command(propagate_version = true)]
+#[command(long_version = CLAP_LONG_VERSION, version = CRATE_VERSION)]
 struct Cli {
     #[command(subcommand)]
     command: Commands,
@@ -22,11 +25,6 @@ enum Commands {
 
 #[async_std::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    println!("is_debug:{}", shadow_rs::is_debug());
-    println!("branch:{}", shadow_rs::branch());
-    println!("tag:{}", shadow_rs::tag());
-    println!("git_clean:{}", shadow_rs::git_clean());
-    println!("git_status_file:{}", shadow_rs::git_status_file());
     let cli = Cli::parse();
 
     match &cli.command {
