@@ -33,22 +33,9 @@ pub async fn read_server_messages(
             Hello(_, _, _) => return Err(ReadMessagesError::UnexpectedServerMessage("hello")),
             Pong { c: _ } => return Err(ReadMessagesError::UnexpectedServerMessage("pong")),
             Ping { s } => tcp_sender.send(ClientMessage::Pong { s }).await?,
-            UserJoined { room_id, user } => {
+            RoomUpdate { new_state } => {
                 sender
-                    .send(Event::ServerEvent(ServerEvent::UserJoined {
-                        room_id,
-                        user,
-                    }))
-                    .await?
-            }
-            UserPlayed { value, user } => {
-                sender
-                    .send(Event::ServerEvent(ServerEvent::UserPlayed { value, user }))
-                    .await?
-            }
-            Result(moves) => {
-                sender
-                    .send(Event::ServerEvent(ServerEvent::Result(moves)))
+                    .send(Event::ServerEvent(ServerEvent::RoomUpdate { new_state }))
                     .await?
             }
         }

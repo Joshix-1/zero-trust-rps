@@ -4,7 +4,7 @@ use uuid::Uuid;
 
 use crate::common::{
     blake3::B3Key,
-    message::{ClientMessage, FixedStr20, RoomId},
+    message::{ClientMessage, FixedStr20, RoomState},
     utils::get_random_bytes,
 };
 
@@ -29,9 +29,8 @@ pub enum RpsState {
 pub struct App {
     /// Is the application running?
     pub running: bool,
-    /// counter
+
     pub user: Uuid,
-    pub messages: Vec<String>,
 
     pub input: Input,
     pub input_mode: InputMode,
@@ -41,7 +40,7 @@ pub struct App {
 
     pub secret: B3Key,
     pub curr_play: FixedStr20,
-    pub room: Option<RoomId>,
+    pub room: Option<RoomState>,
 
     cmesg_send: Sender<ClientMessage>,
 }
@@ -52,7 +51,6 @@ impl App {
         Self {
             running: true,
             user: Uuid::from_bytes(get_random_bytes()),
-            messages: vec![],
             input: Input::default(),
             input_mode: InputMode::Editing,
             state: RpsState::BeforeRoom,

@@ -1,14 +1,12 @@
 use std::{collections::HashMap, fmt::Display};
 
-use uuid::Uuid;
-
 use crate::{
     common::{
         constants::{COMMIT_HASH, CRATE_VERSION},
-        message::{ClientMessage, RoomId, ServerMessage, UserMove, PROTOCOL_VERSION},
+        message::{ClientMessage, RoomId, ServerMessage, User, UserState, PROTOCOL_VERSION},
         tcp::*,
     },
-    server::utils::for_each_stream,
+    server::utils::{for_each_stream, get_room_state},
 };
 
 use super::types::{Rooms, TcpStreams};
@@ -29,7 +27,7 @@ pub(crate) async fn process<P: Display + Eq + std::hash::Hash + Clone>(
         ))
         .await?;
 
-    let mut uuid: Option<Uuid> = None;
+    let mut user: Option<User> = None;
     let mut room: Option<RoomId> = None;
 
     while let Some(msg) = stream.get_next_message::<ClientMessage>().await? {
@@ -38,7 +36,10 @@ pub(crate) async fn process<P: Display + Eq + std::hash::Hash + Clone>(
             ClientMessage::Ping { c } => {
                 stream.write_message(ServerMessage::Pong { c }).await?;
             }
-            ClientMessage::Join { room_id, user } => {
+            ClientMessage::Join {
+                room_id,
+                user: uuid,
+            } => {
                 if let Some(old_room_id) = room {
                     // remove from old room
                     if let Some(set) = rooms.lock().await.get_mut(&old_room_id) {
@@ -46,74 +47,116 @@ pub(crate) async fn process<P: Display + Eq + std::hash::Hash + Clone>(
                     }
                     // TODO: room update??
                 }
-                let already_in_room: Box<[Uuid]> = {
-                    let mut guard = rooms.lock().await;
+                rooms
+                    .lock()
+                    .await
+                    .entry(room_id)
+                    .or_insert_with(HashMap::new)
+                    .insert(
+                        peer.clone(),
+                        User {
+                            id: uuid,
+                            state: UserState::InRoom,
+                        },
+                    );
 
-                    let map = guard.entry(room_id).or_insert_with(HashMap::new);
-
-                    let already_in_room = map.values().copied().collect();
-
-                    map.insert(peer.clone(), user);
-
-                    already_in_room
-                };
-                uuid = Some(user);
+                user = Some(User {
+                    id: uuid,
+                    state: UserState::InRoom,
+                });
                 room = Some(room_id);
-                eprintln!("User {user} joined {room_id}");
+                eprintln!("User {uuid} joined {room_id}");
+                let new_state = get_room_state(&rooms, room_id)
+                    .await
+                    .ok_or_else(|| format!("No state for {room:?}"))?;
                 for_each_stream(
                     "user_joined",
                     &room_id,
                     streams.clone(),
                     rooms.clone(),
-                    move |mut stream| async move {
-                        Ok(stream
-                            .write_message(ServerMessage::UserJoined { room_id, user })
-                            .await?)
+                    move |mut stream| {
+                        let new_state = new_state.clone();
+                        let future = async move {
+                            Ok(stream
+                                .write_message(ServerMessage::RoomUpdate { new_state })
+                                .await?)
+                        };
+                        future
                     },
                 )
                 .await?;
-                for user in already_in_room {
-                    stream
-                        .write_message(ServerMessage::UserJoined { room_id, user })
-                        .await?;
-                }
             }
             ClientMessage::Play { value } => {
+                let mut u = user.ok_or_else(|| format!("{peer} not yet in room"))?;
+                u.state = UserState::Played(value);
+                user = Some(u);
+                eprintln!("{user:?}");
+                let room_id = room.expect("should exist if user exists");
+                rooms
+                    .lock()
+                    .await
+                    .entry(room_id)
+                    .or_insert_with(HashMap::new)
+                    .insert(peer.clone(), u);
+                let new_state = get_room_state(&rooms, room_id)
+                    .await
+                    .ok_or_else(|| format!("No state for {room:?}"))?;
                 for_each_stream(
                     "user_played",
-                    &room.ok_or_else(|| format!("{peer} not yet in room"))?,
+                    &room.expect("checked room above"),
                     streams.clone(),
                     rooms.clone(),
-                    move |mut stream| async move {
-                        Ok(stream
-                            .write_message(ServerMessage::UserPlayed {
-                                value,
-                                user: uuid.ok_or_else(|| format!("Not yet joined"))?,
-                            })
-                            .await?)
+                    move |mut stream| {
+                        let new_state = new_state.clone();
+                        let future = async move {
+                            Ok(stream
+                                .write_message(ServerMessage::RoomUpdate { new_state })
+                                .await?)
+                        };
+                        future
                     },
                 )
                 .await?;
             }
             ClientMessage::ConfirmPlay(hash_with_data) => {
                 hash_with_data.verify()?;
+                let mut u = user.ok_or_else(|| format!("{peer} not yet in room"))?;
+                if let UserState::Played(hash) = u.state {
+                    if &hash_with_data.get_hash() != hash.as_ref() {
+                        Err(format!(
+                            "User played wrong hash {} expected {}",
+                            hash_with_data.get_hash(),
+                            hash.as_ref()
+                        ))?
+                    }
+                } else {
+                    Err(format!(
+                        "User tried to confirm play when state was {:?}",
+                        u.state
+                    ))?
+                }
+                let room_id = room.expect("should exist if user exists");
+                u.state = UserState::Confirmed(hash_with_data);
+                user = Some(u);
+                rooms
+                    .lock()
+                    .await
+                    .entry(room_id)
+                    .or_insert_with(HashMap::new)
+                    .insert(peer.clone(), u);
+                let new_state = get_room_state(&rooms, room_id)
+                    .await
+                    .ok_or_else(|| format!("No state for {room:?}"))?;
                 for_each_stream(
                     "send_result",
                     &room.ok_or_else(|| format!("{peer} not yet in room"))?,
                     streams.clone(),
                     rooms.clone(),
                     move |mut stream| {
-                        let hash_with_data = hash_with_data.clone();
+                        let new_state = new_state.clone();
                         let future = async move {
                             Ok(stream
-                                .write_message(ServerMessage::Result(
-                                    vec![UserMove {
-                                        user: uuid.ok_or_else(|| format!("Not yet joined"))?,
-                                        data: hash_with_data,
-                                    }]
-                                    .into_iter()
-                                    .collect(),
-                                ))
+                                .write_message(ServerMessage::RoomUpdate { new_state })
                                 .await?)
                         };
                         future

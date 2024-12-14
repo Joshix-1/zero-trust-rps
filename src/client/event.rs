@@ -6,9 +6,8 @@ use async_std::{
 };
 use crossterm::event::{Event as CrosstermEvent, KeyEvent, MouseEvent};
 use futures::FutureExt;
-use uuid::Uuid;
 
-use crate::common::message::{self, RoomId, UserMove};
+use crate::common::message::RoomState;
 
 /// Terminal events.
 #[derive(Clone, Debug)]
@@ -29,9 +28,7 @@ pub enum Event {
 
 #[derive(Clone, Debug)]
 pub enum ServerEvent {
-    UserJoined { room_id: RoomId, user: Uuid },
-    UserPlayed { value: message::Hash, user: Uuid },
-    Result(Box<[UserMove]>),
+    RoomUpdate { new_state: RoomState },
 }
 
 /// Terminal event handler.

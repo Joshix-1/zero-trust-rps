@@ -2,7 +2,7 @@ use std::{fmt::Display, future::Future};
 
 use async_std::net::TcpStream;
 
-use crate::common::message::RoomId;
+use crate::common::message::{RoomId, RoomState};
 use crate::common::result::DynResult;
 
 use super::types::{Rooms, TcpStreams};
@@ -30,10 +30,22 @@ pub async fn for_each_stream<
                 }
             };
 
-            eprintln!("Calling {name} for {peer} ({user}) in room {room_id}");
+            eprintln!("Calling {name} for {peer} ({}) in room {room_id}", user.id);
             fun(stream).await?;
         }
     }
 
     Ok(())
+}
+
+pub async fn get_room_state<P>(rooms: &Rooms<P>, room_id: RoomId) -> Option<RoomState> {
+    let rooms = rooms.lock().await;
+
+    let mut users: Box<[_]> = rooms.get(&room_id)?.values().copied().collect();
+
+    drop(rooms);
+
+    users.sort_by_key(|u| u.id);
+
+    Some(RoomState { id: room_id, users })
 }

@@ -9,13 +9,21 @@ use super::{
 
 type Version = u32;
 // INCREASE on BREAKING CHANGE
-pub const PROTOCOL_VERSION: Version = 1;
+pub const PROTOCOL_VERSION: Version = 2;
 
 pub type RoomId = u64;
 
 #[derive(Serialize, Deserialize, Debug, Clone, Copy)]
 pub enum Hash {
     B3sum(B3Hash),
+}
+
+impl AsRef<str> for Hash {
+    fn as_ref(&self) -> &str {
+        match self {
+            Hash::B3sum(owned_hex_str) => owned_hex_str.as_ref(),
+        }
+    }
 }
 
 fixed_len_str!(20);
@@ -29,9 +37,9 @@ impl Blake3Hash for FixedStr20 {
 #[derive(Serialize, Deserialize, Debug, Clone, Copy)]
 pub enum HashWithData {
     B3sum {
+        data: FixedStr20,
         hash: B3Hash,
         key: B3Key,
-        data: FixedStr20,
     },
 }
 
@@ -86,12 +94,29 @@ pub struct UserMove {
     pub data: HashWithData,
 }
 
+#[derive(Serialize, Deserialize, Debug, Clone, Copy)]
+pub enum UserState {
+    InRoom,
+    Played(Hash),
+    Confirmed(HashWithData),
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, Copy)]
+pub struct User {
+    pub id: Uuid,
+    pub state: UserState,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone)]
+pub struct RoomState {
+    pub id: RoomId,
+    pub users: Box<[User]>,
+}
+
 #[derive(Serialize, Deserialize, Debug)]
 pub enum ServerMessage {
     Hello(Version, String, CommitHash),
     Ping { s: u8 },
     Pong { c: u8 },
-    UserJoined { room_id: RoomId, user: Uuid },
-    UserPlayed { value: Hash, user: Uuid },
-    Result(Box<[UserMove]>),
+    RoomUpdate { new_state: RoomState },
 }

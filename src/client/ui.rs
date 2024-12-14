@@ -97,16 +97,21 @@ pub fn render(app: &mut App, frame: &mut Frame) {
         }
     }
 
-    let messages: Vec<ListItem> = app
-        .messages
+    let users: Vec<ListItem> = app
+        .room
+        .as_ref()
         .iter()
-        .enumerate()
-        .map(|(i, m)| {
-            let content = vec![Line::from(Span::raw(format!("{}: {}", i, m)))];
+        .flat_map(|room| room.users.iter())
+        .map(|u| {
+            let text = if u.id == app.user {
+                format!("{}: {:?} (You)", u.id, u.state)
+            } else {
+                format!("{}: {:?}", u.id, u.state)
+            };
+            let content = vec![Line::from(Span::raw(text))];
             ListItem::new(content)
         })
         .collect();
-    let messages =
-        List::new(messages).block(Block::default().borders(Borders::ALL).title("Messages"));
+    let messages = List::new(users).block(Block::default().borders(Borders::ALL).title("Users"));
     frame.render_widget(messages, chunks[2]);
 }

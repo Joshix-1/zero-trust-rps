@@ -82,46 +82,28 @@ async fn run_main_loop<B: Backend>(app: &mut App, tui: &mut Tui<B>) -> DynResult
             Event::Mouse(_) => {}
             Event::Resize(_, _) => {}
             Event::ServerEvent(evt) => {
-                use super::event::ServerEvent::*;
+                use super::event::ServerEvent::RoomUpdate;
                 match evt {
-                    UserJoined { room_id, user } if user == app.user => {
-                        app.room = Some(room_id);
-                        if app.state == RpsState::BeforeRoom {
-                            app.state = RpsState::InRoom;
+                    RoomUpdate { new_state } => {
+                        if let Some(old_state) = &app.room {
+                            // TODO: calculate diff and stuff
+                            assert_eq!(new_state.id, old_state.id);
                         }
-                        app.messages.push(format!("You joined room {room_id}"));
+                        let us = new_state
+                            .users
+                            .iter()
+                            .find(|user| user.id == app.user)
+                            .expect("we should be in the room we get updates from");
+
+                        use crate::common::message::UserState::*;
+                        match us.state {
+                            InRoom => app.state = RpsState::InRoom,
+                            Played(_) => app.state = RpsState::Played,
+                            Confirmed(_) => app.state = RpsState::Confirmed,
+                        };
+
+                        app.room = Some(new_state);
                     }
-                    UserPlayed { value, user } if user == app.user => {
-                        if app.state == RpsState::InRoom {
-                            app.state = RpsState::Played;
-                        }
-                        app.messages.push(format!("You played: {:?}", value));
-                    }
-                    Result(moves) => {
-                        for m in moves {
-                            if m.user == app.user {
-                                if app.state == RpsState::Played {
-                                    app.state = RpsState::Confirmed;
-                                }
-                                app.messages
-                                    .push(format!("You played {}", m.data.get_data()));
-                            } else if let Err(err) = m.data.verify() {
-                                app.messages.push(format!(
-                                    "{} cheated (tried to play {}): {err:?}",
-                                    m.data.get_data(),
-                                    m.user
-                                ));
-                            } else {
-                                app.messages.push(format!(
-                                    "{}: {} ({})",
-                                    m.user,
-                                    m.data.get_data(),
-                                    m.data.get_hash()
-                                ))
-                            }
-                        }
-                    }
-                    _ => app.messages.push(format!("{evt:?}")),
                 }
             }
         }
