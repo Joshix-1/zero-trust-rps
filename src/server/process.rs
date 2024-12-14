@@ -1,54 +1,17 @@
-use std::{
-    collections::{HashMap, HashSet},
-    fmt::Display,
-    future::Future,
-    sync::Arc,
-};
+use std::{collections::HashMap, fmt::Display};
 
-use async_std::{net::TcpStream, sync::Mutex};
 use uuid::Uuid;
 
-use crate::common::{
-    constants::{COMMIT_HASH, CRATE_VERSION},
-    message::{ClientMessage, RoomId, ServerMessage, UserMove, PROTOCOL_VERSION},
-    result::DynResult,
-    tcp::*,
+use crate::{
+    common::{
+        constants::{COMMIT_HASH, CRATE_VERSION},
+        message::{ClientMessage, RoomId, ServerMessage, UserMove, PROTOCOL_VERSION},
+        tcp::*,
+    },
+    server::utils::for_each_stream,
 };
 
-type ArcMut<T> = Arc<Mutex<T>>;
-pub(crate) type TcpStreams<K> = ArcMut<HashMap<K, TcpStream>>;
-pub(crate) type Rooms<K> = ArcMut<HashMap<RoomId, HashSet<K>>>;
-
-async fn for_each_stream<
-    'a,
-    P: Display + Eq + std::hash::Hash + Clone,
-    Fut: Future<Output = DynResult<()>> + 'a,
-    F: Fn(TcpStream) -> Fut,
->(
-    name: &'static str,
-    room_id: &RoomId,
-    streams: TcpStreams<P>,
-    rooms: Rooms<P>,
-    fun: F,
-) -> DynResult<()> {
-    if let Some(set) = rooms.lock().await.get(room_id) {
-        for peer in set.iter() {
-            let stream = {
-                let mut guard = streams.lock().await;
-                if let Some(stream) = guard.get_mut(&peer) {
-                    stream.clone()
-                } else {
-                    continue;
-                }
-            };
-
-            eprintln!("Calling {name} for {peer} in room {room_id}");
-            fun(stream).await?;
-        }
-    }
-
-    Ok(())
-}
+use super::types::{Rooms, TcpStreams};
 
 pub(crate) async fn process<P: Display + Eq + std::hash::Hash + Clone>(
     peer: &P,
@@ -83,12 +46,17 @@ pub(crate) async fn process<P: Display + Eq + std::hash::Hash + Clone>(
                     }
                     // TODO: room update??
                 }
-                rooms
-                    .lock()
-                    .await
-                    .entry(room_id)
-                    .or_insert_with(HashSet::new)
-                    .insert(peer.clone());
+                let already_in_room: Box<[Uuid]> = {
+                    let mut guard = rooms.lock().await;
+
+                    let map = guard.entry(room_id).or_insert_with(HashMap::new);
+
+                    let already_in_room = map.values().copied().collect();
+
+                    map.insert(peer.clone(), user);
+
+                    already_in_room
+                };
                 uuid = Some(user);
                 room = Some(room_id);
                 eprintln!("User {user} joined {room_id}");
@@ -104,6 +72,11 @@ pub(crate) async fn process<P: Display + Eq + std::hash::Hash + Clone>(
                     },
                 )
                 .await?;
+                for user in already_in_room {
+                    stream
+                        .write_message(ServerMessage::UserJoined { room_id, user })
+                        .await?;
+                }
             }
             ClientMessage::Play { value } => {
                 for_each_stream(
