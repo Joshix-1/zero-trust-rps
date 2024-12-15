@@ -2,8 +2,9 @@ use std::{fmt::Display, future::Future};
 
 use async_std::net::TcpStream;
 
-use crate::common::message::{RoomId, RoomState};
+use crate::common::message::{RoomId, RoomState, ServerMessage::RoomUpdate};
 use crate::common::result::DynResult;
+use crate::common::tcp::TcpWriterExt as _;
 
 use super::types::{Rooms, TcpStreams};
 
@@ -48,4 +49,27 @@ pub async fn get_room_state<P>(rooms: &Rooms<P>, room_id: RoomId) -> Option<Room
     users.sort_by_key(|u| u.id);
 
     Some(RoomState { id: room_id, users })
+}
+
+pub async fn send_room_update<P: Display + Eq + std::hash::Hash + Clone>(
+    room_id: RoomId,
+    rooms: &Rooms<P>,
+    streams: &TcpStreams<P>,
+) -> DynResult<()> {
+    let new_state = get_room_state(&rooms, room_id)
+        .await
+        .ok_or_else(|| format!("No state for {room_id:?}"))?;
+
+    for_each_stream(
+        "room_update",
+        &room_id,
+        streams.clone(),
+        rooms.clone(),
+        move |mut stream| {
+            let new_state = new_state.clone();
+            let future = async move { Ok(stream.write_message(RoomUpdate { new_state }).await?) };
+            future
+        },
+    )
+    .await
 }

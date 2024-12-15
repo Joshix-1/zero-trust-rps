@@ -6,7 +6,7 @@ use crate::{
         message::{ClientMessage, RoomId, ServerMessage, User, UserState, PROTOCOL_VERSION},
         tcp::*,
     },
-    server::utils::{for_each_stream, get_room_state},
+    server::utils::send_room_update,
 };
 
 use super::types::{Rooms, TcpStreams};
@@ -66,25 +66,7 @@ pub(crate) async fn process<P: Display + Eq + std::hash::Hash + Clone>(
                 });
                 room = Some(room_id);
                 eprintln!("User {uuid} joined {room_id}");
-                let new_state = get_room_state(&rooms, room_id)
-                    .await
-                    .ok_or_else(|| format!("No state for {room:?}"))?;
-                for_each_stream(
-                    "user_joined",
-                    &room_id,
-                    streams.clone(),
-                    rooms.clone(),
-                    move |mut stream| {
-                        let new_state = new_state.clone();
-                        let future = async move {
-                            Ok(stream
-                                .write_message(ServerMessage::RoomUpdate { new_state })
-                                .await?)
-                        };
-                        future
-                    },
-                )
-                .await?;
+                send_room_update(room_id, &rooms, &streams).await?;
             }
             ClientMessage::Play { value } => {
                 let mut u = user.ok_or_else(|| format!("{peer} not yet in room"))?;
@@ -98,25 +80,7 @@ pub(crate) async fn process<P: Display + Eq + std::hash::Hash + Clone>(
                     .entry(room_id)
                     .or_insert_with(HashMap::new)
                     .insert(peer.clone(), u);
-                let new_state = get_room_state(&rooms, room_id)
-                    .await
-                    .ok_or_else(|| format!("No state for {room:?}"))?;
-                for_each_stream(
-                    "user_played",
-                    &room.expect("checked room above"),
-                    streams.clone(),
-                    rooms.clone(),
-                    move |mut stream| {
-                        let new_state = new_state.clone();
-                        let future = async move {
-                            Ok(stream
-                                .write_message(ServerMessage::RoomUpdate { new_state })
-                                .await?)
-                        };
-                        future
-                    },
-                )
-                .await?;
+                send_room_update(room_id, &rooms, &streams).await?;
             }
             ClientMessage::ConfirmPlay(hash_with_data) => {
                 hash_with_data.verify()?;
@@ -144,27 +108,8 @@ pub(crate) async fn process<P: Display + Eq + std::hash::Hash + Clone>(
                     .entry(room_id)
                     .or_insert_with(HashMap::new)
                     .insert(peer.clone(), u);
-                let new_state = get_room_state(&rooms, room_id)
-                    .await
-                    .ok_or_else(|| format!("No state for {room:?}"))?;
-                for_each_stream(
-                    "send_result",
-                    &room.ok_or_else(|| format!("{peer} not yet in room"))?,
-                    streams.clone(),
-                    rooms.clone(),
-                    move |mut stream| {
-                        let new_state = new_state.clone();
-                        let future = async move {
-                            Ok(stream
-                                .write_message(ServerMessage::RoomUpdate { new_state })
-                                .await?)
-                        };
-                        future
-                    },
-                )
-                .await?;
 
-                eprintln!("Sent result to `{peer}`");
+                send_room_update(room_id, &rooms, &streams).await?;
             }
             _ => (),
         };
