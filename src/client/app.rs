@@ -1,4 +1,7 @@
-use std::time::{Duration, Instant};
+use std::{
+    num::NonZeroU64,
+    time::{Duration, Instant},
+};
 
 use async_std::channel::{SendError, Sender};
 use tui_input::Input;
@@ -47,6 +50,7 @@ pub struct App {
 
     pub last_server_message: Instant,
     pub expected_pong: Option<u8>,
+    pub timeout: Option<NonZeroU64>,
 
     cmesg_send: Sender<ClientMessage>,
 }
@@ -67,24 +71,26 @@ impl App {
             hide_inputs: opts.hide_inputs,
             last_server_message: Instant::now(),
             expected_pong: None,
+            timeout: opts.get_timeout(),
         }
     }
 
     /// Handles the tick event of the terminal.
     pub async fn tick(&mut self) -> DynResult<()> {
-        const TIMEOUT: u64 = 20;
-        let since_last_server_msg = Instant::now().duration_since(self.last_server_message);
-        if since_last_server_msg > Duration::from_secs(TIMEOUT) {
-            // TODO: maybe show that you are offline
-            panic!("No server message for the last {TIMEOUT} secs.");
-        } else if self.expected_pong.is_none()
-            && since_last_server_msg > Duration::from_secs(TIMEOUT / 2)
-        {
-            self.expected_pong = Some(rand::random());
-            self.request(ClientMessage::Ping {
-                c: self.expected_pong.unwrap(),
-            })
-            .await?;
+        if let Some(timeout) = self.timeout {
+            let since_last_server_msg = Instant::now().duration_since(self.last_server_message);
+            if since_last_server_msg > Duration::from_secs(timeout.into()) {
+                // TODO: maybe show that you are offline
+                panic!("No server message for the last {timeout} secs.");
+            } else if self.expected_pong.is_none()
+                && since_last_server_msg > Duration::from_secs(timeout.get() / 2)
+            {
+                self.expected_pong = Some(rand::random());
+                self.request(ClientMessage::Ping {
+                    c: self.expected_pong.unwrap(),
+                })
+                .await?;
+            }
         }
 
         Ok(())

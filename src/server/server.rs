@@ -44,8 +44,8 @@ pub async fn main(options: &ServerOptions) -> Result<(), Box<dyn std::error::Err
                                 let mut guard = rooms.lock().await;
                                 let mut empty_keys = Vec::new();
                                 for (key, value) in guard.iter_mut() {
-                                    let updated = value.remove(&peer).is_some();
-                                    if value.len() == 0 {
+                                    let updated = value.users.remove(&peer).is_some();
+                                    if value.users.len() == 0 {
                                         empty_keys.push(*key);
                                     } else if updated {
                                         updated_rooms.push(*key);

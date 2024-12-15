@@ -1,4 +1,4 @@
-use std::{collections::HashMap, fmt::Display};
+use std::fmt::Display;
 
 use crate::{
     common::{
@@ -32,89 +32,110 @@ pub(crate) async fn process<P: Display + Eq + std::hash::Hash + Clone>(
 
     while let Some(msg) = stream.get_next_message::<ClientMessage>().await? {
         eprintln!("{peer}: {msg:?}");
-        let _: () = match msg {
-            ClientMessage::Ping { c } => {
-                stream.write_message(ServerMessage::Pong { c }).await?;
-            }
-            ClientMessage::Join {
-                room_id,
-                user: uuid,
-            } => {
-                if let Some(old_room_id) = room {
-                    // remove from old room
-                    if let Some(set) = rooms.lock().await.get_mut(&old_room_id) {
-                        set.remove(&peer);
-                    }
-                    send_room_update(old_room_id, &rooms, &streams).await?;
-                }
-                rooms
-                    .lock()
-                    .await
-                    .entry(room_id)
-                    .or_insert_with(HashMap::new)
-                    .insert(
-                        peer.clone(),
-                        User {
-                            id: uuid,
-                            state: UserState::InRoom,
-                        },
-                    );
-
-                user = Some(User {
-                    id: uuid,
-                    state: UserState::InRoom,
-                });
-                room = Some(room_id);
-                eprintln!("User {uuid} joined {room_id}");
-                send_room_update(room_id, &rooms, &streams).await?;
-            }
-            ClientMessage::Play { value } => {
-                let mut u = user.ok_or_else(|| format!("{peer} not yet in room"))?;
-                u.state = UserState::Played(value);
-                user = Some(u);
-                eprintln!("{user:?}");
-                let room_id = room.expect("should exist if user exists");
-                rooms
-                    .lock()
-                    .await
-                    .entry(room_id)
-                    .or_insert_with(HashMap::new)
-                    .insert(peer.clone(), u);
-                send_room_update(room_id, &rooms, &streams).await?;
-            }
-            ClientMessage::ConfirmPlay(hash_with_data) => {
-                hash_with_data.verify()?;
-                let mut u = user.ok_or_else(|| format!("{peer} not yet in room"))?;
-                if let UserState::Played(hash) = u.state {
-                    if &hash_with_data.get_hash() != hash.as_ref() {
-                        Err(format!(
-                            "User played wrong hash {} expected {}",
-                            hash_with_data.get_hash(),
-                            hash.as_ref()
-                        ))?
-                    }
-                } else {
-                    Err(format!(
-                        "User tried to confirm play when state was {:?}",
-                        u.state
-                    ))?
-                }
-                let room_id = room.expect("should exist if user exists");
-                u.state = UserState::Confirmed(hash_with_data);
-                user = Some(u);
-                rooms
-                    .lock()
-                    .await
-                    .entry(room_id)
-                    .or_insert_with(HashMap::new)
-                    .insert(peer.clone(), u);
-
-                send_room_update(room_id, &rooms, &streams).await?;
-            }
-            _ => (),
-        };
+        let _: () = process_message(
+            msg,
+            &mut user,
+            &mut room,
+            peer,
+            &mut stream,
+            &streams,
+            &rooms,
+        )
+        .await?;
     }
 
     eprintln!("Connection closed `{peer}`");
     Ok(())
+}
+
+async fn process_message<P: Display + Eq + std::hash::Hash + Clone>(
+    message: ClientMessage,
+    user: &mut Option<User>,
+    room: &mut Option<RoomId>,
+    peer: &P,
+    stream: &mut TcpWrapper,
+    streams: &TcpStreams<P>,
+    rooms: &Rooms<P>,
+) -> Result<(), Box<dyn std::error::Error>> {
+    Ok(match message {
+        ClientMessage::Ping { c } => {
+            stream.write_message(ServerMessage::Pong { c }).await?;
+        }
+        ClientMessage::Join {
+            room_id,
+            user: uuid,
+        } => {
+            if let Some(old_room_id) = room {
+                // remove from old room
+                if let Some(room) = rooms.lock().await.get_mut(&old_room_id) {
+                    room.users.remove(&peer);
+                }
+                send_room_update(*old_room_id, rooms, streams).await?;
+            }
+            rooms
+                .lock()
+                .await
+                .entry(room_id)
+                .or_insert_with(Default::default)
+                .users
+                .insert(
+                    peer.clone(),
+                    User {
+                        id: uuid,
+                        state: UserState::InRoom,
+                    },
+                );
+
+            *user = Some(User {
+                id: uuid,
+                state: UserState::InRoom,
+            });
+            *room = Some(room_id);
+            eprintln!("User {uuid} joined {room_id}");
+            send_room_update(room_id, &rooms, &streams).await?;
+        }
+        ClientMessage::Play { value } => {
+            let mut u = user.ok_or_else(|| format!("{peer} not yet in room"))?;
+            u.state = UserState::Played(value);
+            *user = Some(u);
+            eprintln!("{user:?}");
+            let room_id = room.expect("should exist if user exists");
+            let mut guard = rooms.lock().await;
+            let room = guard.entry(room_id).or_insert_with(Default::default);
+            room.users.insert(peer.clone(), u);
+            drop(guard);
+            send_room_update(room_id, &rooms, &streams).await?;
+        }
+        ClientMessage::ConfirmPlay(hash_with_data) => {
+            hash_with_data.verify()?;
+            let mut u = user.ok_or_else(|| format!("{peer} not yet in room"))?;
+            if let UserState::Played(hash) = u.state {
+                if &hash_with_data.get_hash() != hash.as_ref() {
+                    Err(format!(
+                        "User played wrong hash {} expected {}",
+                        hash_with_data.get_hash(),
+                        hash.as_ref()
+                    ))?
+                }
+            } else {
+                Err(format!(
+                    "User tried to confirm play when state was {:?}",
+                    u.state
+                ))?
+            }
+            let room_id = room.expect("should exist if user exists");
+            u.state = UserState::Confirmed(hash_with_data);
+            *user = Some(u);
+            rooms
+                .lock()
+                .await
+                .entry(room_id)
+                .or_insert_with(Default::default)
+                .users
+                .insert(peer.clone(), u);
+
+            send_room_update(room_id, &rooms, &streams).await?;
+        }
+        _ => (),
+    })
 }

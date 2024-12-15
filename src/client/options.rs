@@ -1,4 +1,4 @@
-use std::net::SocketAddr;
+use std::{net::SocketAddr, num::NonZeroU64};
 
 use clap::Parser;
 
@@ -15,4 +15,12 @@ pub struct ClientOptions {
     pub address: SocketAddr,
     #[arg(long, default_value_t = false)]
     pub hide_inputs: bool,
+    #[arg(long, default_value_t = 30)]
+    timeout: u64,
+}
+
+impl ClientOptions {
+    pub fn get_timeout(&self) -> Option<NonZeroU64> {
+        NonZeroU64::new(self.timeout)
+    }
 }

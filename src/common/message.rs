@@ -107,10 +107,19 @@ pub struct User {
     pub state: UserState,
 }
 
+pub type RoundId = B3Hash;
+
+#[derive(Serialize, Deserialize, Debug, Clone)]
+pub struct Round {
+    pub round_id: RoundId,
+    pub users: Box<[Uuid]>,
+}
+
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct RoomState {
     pub id: RoomId,
     pub users: Box<[User]>,
+    // pub round: Option<Round>,
 }
 
 #[derive(Serialize, Deserialize, Debug)]
