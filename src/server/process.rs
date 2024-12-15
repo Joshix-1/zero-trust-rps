@@ -130,9 +130,11 @@ async fn process_message<P: Display + Eq + std::hash::Hash + Clone>(
             round.validate()?;
 
             let mut u = user.ok_or_else(|| format!("{peer} not yet in room"))?;
+            if !round.users.contains(&u.id) {
+                Err(format!("User {u:?} not in {round:?}"))?
+            }
             u.state = UserState::Played(value);
             *user = Some(u);
-            eprintln!("{user:?}");
             let room_id = room.expect("should exist if user exists");
             let mut guard = rooms.lock().await;
             let room = guard.entry(room_id).or_insert_with(Default::default);
