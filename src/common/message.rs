@@ -14,7 +14,7 @@ pub const PROTOCOL_VERSION: Version = 3;
 
 pub type RoomId = u64;
 
-#[derive(Serialize, Deserialize, Debug, Clone, Copy)]
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Hash {
     B3sum(B3Hash),
 }

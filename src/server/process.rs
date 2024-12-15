@@ -128,10 +128,21 @@ async fn process_message<P: Display + Eq + std::hash::Hash + Clone>(
         }
         ClientMessage::Play { value, round } => {
             round.validate()?;
-
             let mut u = user.ok_or_else(|| format!("{peer} not yet in room"))?;
             if !round.users.contains(&u.id) {
                 Err(format!("User {u:?} not in {round:?}"))?
+            }
+            match u.state {
+                UserState::InRoom => (),
+                UserState::Played(hash) => {
+                    if hash != value {
+                        Err("Tried to play different hash while in Played state".to_string())?;
+                    }
+                    return Ok(());
+                }
+                UserState::Confirmed(_) => {
+                    Err("Tried to play while in Confirmed state".to_string())?
+                }
             }
             u.state = UserState::Played(value);
             *user = Some(u);
