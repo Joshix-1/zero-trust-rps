@@ -55,6 +55,7 @@ pub(crate) async fn process<P: Display + Eq + std::hash::Hash + Clone>(
             },
         };
         if let Some(error) = error {
+            eprintln!("handling message failed: {error}");
             stream.write_message(ServerMessage::Error(error)).await?;
         }
     }
@@ -70,7 +71,7 @@ enum ProcessMessageError {
     #[error("{:?}", .0)]
     Other(String),
     #[error("{:?}", .0)]
-    DynErr(#[from] Box<dyn std::error::Error>),
+    DynErr(#[from] Box<dyn std::error::Error>), // TODO: UNBOX this to properly handle all WriteMessageErrors
 }
 
 impl From<String> for ProcessMessageError {
@@ -125,7 +126,9 @@ async fn process_message<P: Display + Eq + std::hash::Hash + Clone>(
             eprintln!("User {uuid} joined {room_id}");
             send_room_update(room_id, &rooms, &streams).await?;
         }
-        ClientMessage::Play { value } => {
+        ClientMessage::Play { value, round } => {
+            round.validate()?;
+
             let mut u = user.ok_or_else(|| format!("{peer} not yet in room"))?;
             u.state = UserState::Played(value);
             *user = Some(u);
@@ -133,12 +136,20 @@ async fn process_message<P: Display + Eq + std::hash::Hash + Clone>(
             let room_id = room.expect("should exist if user exists");
             let mut guard = rooms.lock().await;
             let room = guard.entry(room_id).or_insert_with(Default::default);
+            if let Some(ref old_round) = room.round {
+                if *old_round != round {
+                    return Err(ProcessMessageError::Other(format!(
+                        "Expected round {old_round:?}"
+                    )));
+                }
+            } else {
+                room.round = Some(round);
+            }
             room.users.insert(peer.clone(), u);
             drop(guard);
             send_room_update(room_id, &rooms, &streams).await?;
         }
         ClientMessage::ConfirmPlay(hash_with_data) => {
-            hash_with_data.verify()?;
             let mut u = user.ok_or_else(|| format!("{peer} not yet in room"))?;
             if let UserState::Played(hash) = u.state {
                 if &hash_with_data.get_hash() != hash.as_ref() {
@@ -155,6 +166,17 @@ async fn process_message<P: Display + Eq + std::hash::Hash + Clone>(
                 ))?
             }
             let room_id = room.expect("should exist if user exists");
+            hash_with_data.verify(
+                rooms
+                    .lock()
+                    .await
+                    .entry(room_id)
+                    .or_insert_with(Default::default)
+                    .round
+                    .as_ref()
+                    .expect("round"),
+            )?;
+
             u.state = UserState::Confirmed(hash_with_data);
             *user = Some(u);
             rooms
@@ -167,6 +189,36 @@ async fn process_message<P: Display + Eq + std::hash::Hash + Clone>(
 
             send_room_update(room_id, &rooms, &streams).await?;
         }
-        _ => (),
+        ClientMessage::RoundFinished { round_id } => {
+            let mut u = user.ok_or_else(|| format!("{peer} not yet in room"))?;
+            if !matches!(u.state, UserState::Confirmed(_)) {
+                Err("not in confirmed state".to_string())?;
+            }
+            u.state = UserState::InRoom;
+            *user = Some(u);
+            let room_id = room.expect("should exist if user exists");
+
+            let mut guard = rooms.lock().await;
+            let room = guard.entry(room_id).or_insert_with(Default::default);
+            room.users.insert(peer.clone(), u);
+            if room.round.as_ref().map(|r| r.round_id) != Some(round_id) {
+                Err(format!(
+                    "Invalid round id, expected: {:?}",
+                    room.round.as_ref().map(|r| r.round_id)
+                ))?;
+            }
+            let round = room.round.as_ref().expect("round checked above");
+            if room
+                .users
+                .values()
+                .filter(|u| round.users.contains(&u.id))
+                .all(|u| matches!(u.state, UserState::InRoom))
+            {
+                room.round = None;
+            }
+            drop(guard);
+
+            send_room_update(room_id, &rooms, &streams).await?;
+        }
     })
 }

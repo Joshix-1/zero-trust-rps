@@ -7,7 +7,7 @@ use crate::common::message::{RoomId, RoomState, ServerMessage::RoomUpdate};
 use crate::common::result::DynResult;
 use crate::common::tcp::TcpWriterExt as _;
 
-use super::types::{Rooms, TcpStreams};
+use super::types::{RoomData, Rooms, TcpStreams};
 
 pub async fn for_each_stream<
     'a,
@@ -43,10 +43,10 @@ pub async fn for_each_stream<
 pub async fn get_room_state<P: Hash>(rooms: &Rooms<P>, room_id: RoomId) -> Option<RoomState> {
     let rooms = rooms.lock().await;
 
-    let room = rooms.get(&room_id)?;
+    let room: &RoomData<_> = rooms.get(&room_id)?;
 
     let mut users: Box<[_]> = room.users.values().copied().collect();
-    // let round = room.round.clone();
+    let round = room.round.clone();
 
     drop(rooms);
 
@@ -55,7 +55,7 @@ pub async fn get_room_state<P: Hash>(rooms: &Rooms<P>, room_id: RoomId) -> Optio
     Some(RoomState {
         id: room_id,
         users,
-        // round, // TODOs
+        round,
     })
 }
 

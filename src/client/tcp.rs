@@ -24,14 +24,13 @@ pub enum ReadMessagesError {
 pub async fn read_server_messages(
     mut tcp: TcpWrapper,
     sender: Sender<Event>,
-    tcp_sender: Sender<ClientMessage>,
 ) -> Result<(), ReadMessagesError> {
     use crate::client::event::ServerEvent;
     use crate::common::message::ServerMessage::*;
     while let Some(msg) = tcp.get_next_message::<ServerMessage>().await? {
         match msg {
             Hello(_, _, _) => return Err(ReadMessagesError::UnexpectedServerMessage("hello")),
-            Ping { s } => tcp_sender.send(ClientMessage::Pong { s }).await?,
+            // Ping { s } => tcp_sender.send(ClientMessage::Pong { s }).await?,
             Pong { c } => {
                 sender
                     .send(Event::ServerEvent(ServerEvent::Pong { c }))

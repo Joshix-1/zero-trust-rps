@@ -5,11 +5,12 @@ use uuid::Uuid;
 use super::{
     blake3::{B3Hash, B3Key, Blake3Hash},
     constants::CommitHash,
+    utils::hash_users,
 };
 
 type Version = u32;
 // INCREASE on BREAKING CHANGE
-pub const PROTOCOL_VERSION: Version = 2;
+pub const PROTOCOL_VERSION: Version = 3;
 
 pub type RoomId = u64;
 
@@ -29,8 +30,12 @@ impl AsRef<str> for Hash {
 fixed_len_str!(20);
 
 impl Blake3Hash for FixedStr20 {
-    fn hash_keyed(&self, key: &B3Key) -> B3Hash {
-        blake3::keyed_hash(key, self.trim_end_matches(|b| b == '\0').as_bytes()).into()
+    fn hash_keyed(&self, key: &B3Key, round: &Round) -> B3Hash {
+        blake3::Hasher::new_keyed(key)
+            .update(&round.round_id.into_original_bytes())
+            .update(self.trim_end_matches(|b| b == '\0').as_bytes())
+            .finalize()
+            .into()
     }
 }
 
@@ -43,11 +48,12 @@ pub enum HashWithData {
     },
 }
 
+#[allow(dead_code)]
 impl HashWithData {
-    pub fn verify(&self) -> Result<(), String> {
+    pub fn verify(&self, round: &Round) -> Result<(), String> {
         match self {
             HashWithData::B3sum { hash, key, data } => {
-                let real_hash = data.hash_keyed(key);
+                let real_hash = data.hash_keyed(key, round);
 
                 if &real_hash != hash {
                     Err(format!("Verifying {hash} failed. Got {real_hash}"))
@@ -82,10 +88,11 @@ impl HashWithData {
 #[derive(Serialize, Deserialize, Debug)]
 pub enum ClientMessage {
     Ping { c: u8 },
-    Pong { s: u8 },
+    // Pong { s: u8 },
     Join { room_id: RoomId, user: Uuid },
-    Play { value: Hash },
+    Play { value: Hash, round: Round },
     ConfirmPlay(HashWithData),
+    RoundFinished { round_id: RoundId },
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, Copy)]
@@ -109,23 +116,40 @@ pub struct User {
 
 pub type RoundId = B3Hash;
 
-#[derive(Serialize, Deserialize, Debug, Clone)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
 pub struct Round {
     pub round_id: RoundId,
     pub users: Box<[Uuid]>,
+}
+
+impl Round {
+    pub fn validate(&self) -> Result<(), String> {
+        if !self.users.is_sorted() {
+            return Err("Invalid round: users are not sorted".into());
+        }
+        let hash = hash_users(self.users.iter().copied());
+        if hash == self.round_id {
+            Ok(())
+        } else {
+            Err(format!(
+                "Invalid round: got id {}, expected {hash}",
+                self.round_id
+            ))
+        }
+    }
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct RoomState {
     pub id: RoomId,
     pub users: Box<[User]>,
-    // pub round: Option<Round>,
+    pub round: Option<Round>,
 }
 
 #[derive(Serialize, Deserialize, Debug)]
 pub enum ServerMessage {
     Hello(Version, String, CommitHash),
-    Ping { s: u8 },
+    // Ping { s: u8 },
     Pong { c: u8 },
     RoomUpdate { new_state: RoomState },
     Error(String),

@@ -24,7 +24,7 @@ pub async fn main(options: &ClientOptions) -> DynResult<()> {
     let (cmsg_send, cmesg_recv) = unbounded();
 
     // Create an application.
-    let mut app = pin!(App::new(cmsg_send.clone(), options));
+    let mut app = pin!(App::new(cmsg_send, options));
 
     // Initialize the terminal user interface.
     let backend = CrosstermBackend::new(std::io::stdout());
@@ -33,7 +33,7 @@ pub async fn main(options: &ClientOptions) -> DynResult<()> {
 
     let tcp_fut = futures::future::select(
         spawn(send_messages(stream.get_stream(), cmesg_recv)),
-        spawn(read_server_messages(stream, events.get_sender(), cmsg_send)),
+        spawn(read_server_messages(stream, events.get_sender())),
     );
 
     let mut tui = Tui::new(terminal, events);
@@ -90,11 +90,14 @@ async fn run_main_loop<B: Backend>(app: &mut App, tui: &mut Tui<B>) -> DynResult
                             // TODO: calculate diff and stuff
                             assert_eq!(new_state.id, old_state.id);
                         }
+                        if let Some(ref round) = new_state.round {
+                            round.validate()?;
+                        }
                         let us = new_state
                             .users
                             .iter()
                             .find(|user| user.id == app.user)
-                            .expect("we should be in the room we get updates from");
+                            .ok_or("we should be in the room we get updates from")?;
 
                         use crate::common::message::UserState::*;
                         match us.state {

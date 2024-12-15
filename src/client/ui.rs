@@ -101,13 +101,18 @@ pub fn render(app: &mut App, frame: &mut Frame) {
         .room
         .as_ref()
         .iter()
-        .flat_map(|room| room.users.iter())
-        .map(|u| {
-            let text = if u.id == app.user {
+        .flat_map(|room| room.users.iter().map(|u| (u, room.round.as_ref())))
+        .map(|(u, round)| {
+            let mut text = if u.id == app.user {
                 format!("{}: {:?} (You)", u.id, u.state)
             } else {
                 format!("{}: {:?}", u.id, u.state)
             };
+            if let Some(round) = round {
+                if round.users.contains(&u.id) {
+                    text = format!("{text} (a)");
+                }
+            }
             let content = vec![Line::from(Span::raw(text))];
             ListItem::new(content)
         })

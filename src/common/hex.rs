@@ -37,6 +37,30 @@ impl<const LEN: usize, const HLEN: usize> OwnedHexStr<LEN, HLEN> {
         OwnedHexStr { hex_str }
     }
 
+    pub const fn into_original_bytes(&self) -> [u8; LEN] {
+        let mut bytes = [0; LEN];
+
+        let mut i = 0;
+
+        loop {
+            let upper: u8 = match self.hex_str[i * 2] {
+                i if i.is_ascii_digit() => i - ('0' as u8),
+                i => 10 + i - ('a' as u8),
+            };
+            let lower: u8 = match self.hex_str[i * 2 + 1] {
+                i if i.is_ascii_digit() => i - ('0' as u8),
+                i => 10 + i - ('a' as u8),
+            };
+            bytes[i] = (upper << 4) + lower;
+            i += 1;
+            if i == LEN {
+                break;
+            }
+        }
+
+        bytes
+    }
+
     #[allow(dead_code)]
     pub(crate) const fn from_hex_str(string: &str) -> Self {
         let string = string.as_bytes();
@@ -82,9 +106,14 @@ impl<I: Into<[u8; LEN]>, const LEN: usize, const HLEN: usize> From<I> for OwnedH
 }
 
 macro_rules! owned_hex_str {
-    ($arr:expr) => {
+    ($arr:expr) => {{
+        assertcp_eq!(
+            OwnedHexStr::<{ $arr.len() }, { $arr.len() * 2 }>::from_bytes($arr)
+                .into_original_bytes()[0],
+            $arr[0]
+        );
         OwnedHexStr::<{ $arr.len() }, { $arr.len() * 2 }>::from_bytes($arr)
-    };
+    }};
 }
 
 assertcp_eq!(owned_hex_str!([175, 254]).as_str(), "affe");

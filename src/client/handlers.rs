@@ -1,11 +1,8 @@
-use crate::{
-    client::app::RpsState,
-    common::{
-        blake3::Blake3Hash,
-        message::{ClientMessage, FixedStr20, Hash, HashWithData},
-        result::DynResult,
-        utils::get_random_bytes,
-    },
+use crate::common::{
+    blake3::Blake3Hash,
+    message::{ClientMessage, FixedStr20, Hash, HashWithData, Round},
+    result::DynResult,
+    utils::{get_random_bytes, hash_users},
 };
 
 use super::app::{App, InputMode};
@@ -58,16 +55,35 @@ pub async fn handle_key_events(key_event: KeyEvent, app: &mut App) -> DynResult<
                         }
                         app.curr_play = FixedStr20::new(arr)?;
 
-                        let hash = app.curr_play.hash_keyed(&app.secret);
+                        let room = app.room.as_ref().expect("state is InRoom");
+
+                        let round = room.round.clone().unwrap_or_else(|| {
+                            let users: Box<[_]> = room.users.iter().map(|u| u.id).collect();
+                            Round {
+                                round_id: hash_users(users.iter().copied()),
+                                users,
+                            }
+                        });
+
+                        let hash = app.curr_play.hash_keyed(&app.secret, &round);
 
                         app.request(ClientMessage::Play {
                             value: Hash::B3sum(hash),
+                            round,
                         })
                         .await?;
                         app.input.reset();
                     }
                     Played => {
-                        let hash = app.curr_play.hash_keyed(&app.secret);
+                        let hash = app.curr_play.hash_keyed(
+                            &app.secret,
+                            &app.room
+                                .as_ref()
+                                .expect("room")
+                                .round
+                                .as_ref()
+                                .expect("round"),
+                        );
 
                         app.request(ClientMessage::ConfirmPlay(HashWithData::B3sum {
                             hash,
@@ -76,7 +92,19 @@ pub async fn handle_key_events(key_event: KeyEvent, app: &mut App) -> DynResult<
                         }))
                         .await?;
                     }
-                    Confirmed => app.state = RpsState::InRoom,
+                    Confirmed => {
+                        app.request(ClientMessage::RoundFinished {
+                            round_id: app
+                                .room
+                                .as_ref()
+                                .expect("room")
+                                .round
+                                .as_ref()
+                                .expect("round")
+                                .round_id,
+                        })
+                        .await?
+                    }
                 }
             }
             KeyCode::Esc => {
