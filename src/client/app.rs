@@ -81,7 +81,7 @@ impl App {
             let since_last_server_msg = Instant::now().duration_since(self.last_server_message);
             if since_last_server_msg > Duration::from_secs(timeout.into()) {
                 // TODO: maybe show that you are offline
-                panic!("No server message for the last {timeout} secs.");
+                Err(format!("No server message for the last {timeout} secs."))?;
             } else if self.expected_pong.is_none()
                 && since_last_server_msg > Duration::from_secs(timeout.get() / 2)
             {
