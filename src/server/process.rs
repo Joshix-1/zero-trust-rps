@@ -45,7 +45,7 @@ pub(crate) async fn process<P: Display + Eq + std::hash::Hash + Clone>(
                     if let Some(set) = rooms.lock().await.get_mut(&old_room_id) {
                         set.remove(&peer);
                     }
-                    // TODO: room update??
+                    send_room_update(old_room_id, &rooms, &streams).await?;
                 }
                 rooms
                     .lock()

@@ -9,6 +9,7 @@ use crate::common::ip_display::IpDisplay;
 
 use super::options::ServerOptions;
 use super::process::process;
+use super::utils::send_room_update;
 
 pub async fn main(options: &ServerOptions) -> Result<(), Box<dyn std::error::Error>> {
     let streams = Arc::new(Mutex::new(HashMap::new()));
@@ -38,13 +39,16 @@ pub async fn main(options: &ServerOptions) -> Result<(), Box<dyn std::error::Err
                                 }
                             };
                             // CLEAN UP
+                            let mut updated_rooms = vec![];
                             {
                                 let mut guard = rooms.lock().await;
                                 let mut empty_keys = Vec::new();
                                 for (key, value) in guard.iter_mut() {
-                                    value.remove(&peer);
+                                    let updated = value.remove(&peer).is_some();
                                     if value.len() == 0 {
                                         empty_keys.push(*key);
+                                    } else if updated {
+                                        updated_rooms.push(*key);
                                     }
                                 }
                                 for key in empty_keys {
@@ -57,6 +61,9 @@ pub async fn main(options: &ServerOptions) -> Result<(), Box<dyn std::error::Err
                                 (*guard).remove(&peer);
                                 eprintln!("STREAMS: {:?}", guard.keys());
                             };
+                            for room in updated_rooms {
+                                send_room_update(room, &rooms, &streams).await.unwrap();
+                            }
                         }
                         Err(err) => eprintln!("Failed to get peer: {err}"),
                     }
