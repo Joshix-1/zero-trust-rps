@@ -28,6 +28,7 @@ pub enum Event {
 
 #[derive(Clone, Debug)]
 pub enum ServerEvent {
+    Pong { c: u8 },
     RoomUpdate { new_state: RoomState },
 }
 

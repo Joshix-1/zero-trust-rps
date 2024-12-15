@@ -1,3 +1,5 @@
+use std::time::{Duration, Instant};
+
 use async_std::channel::{SendError, Sender};
 use tui_input::Input;
 use uuid::Uuid;
@@ -5,6 +7,7 @@ use uuid::Uuid;
 use crate::common::{
     blake3::B3Key,
     message::{ClientMessage, FixedStr20, RoomState},
+    result::DynResult,
     utils::get_random_bytes,
 };
 
@@ -42,6 +45,9 @@ pub struct App {
     pub curr_play: FixedStr20,
     pub room: Option<RoomState>,
 
+    pub last_server_message: Instant,
+    pub expected_pong: Option<u8>,
+
     cmesg_send: Sender<ClientMessage>,
 }
 
@@ -59,11 +65,30 @@ impl App {
             room: None,
             cmesg_send,
             hide_inputs: opts.hide_inputs,
+            last_server_message: Instant::now(),
+            expected_pong: None,
         }
     }
 
     /// Handles the tick event of the terminal.
-    pub fn tick(&self) {}
+    pub async fn tick(&mut self) -> DynResult<()> {
+        const TIMEOUT: u64 = 20;
+        let since_last_server_msg = Instant::now().duration_since(self.last_server_message);
+        if since_last_server_msg > Duration::from_secs(TIMEOUT) {
+            // TODO: maybe show that you are offline
+            panic!("No server message for the last {TIMEOUT} secs.");
+        } else if self.expected_pong.is_none()
+            && since_last_server_msg > Duration::from_secs(TIMEOUT / 2)
+        {
+            self.expected_pong = Some(rand::random());
+            self.request(ClientMessage::Ping {
+                c: self.expected_pong.unwrap(),
+            })
+            .await?;
+        }
+
+        Ok(())
+    }
 
     /// Set running to false to quit the application.
     pub fn quit(&mut self) {

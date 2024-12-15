@@ -1,6 +1,6 @@
 use std::io::Stdout;
 use std::pin::pin;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use async_std::channel::unbounded;
 use async_std::task::spawn;
@@ -77,12 +77,13 @@ async fn run_main_loop<B: Backend>(app: &mut App, tui: &mut Tui<B>) -> DynResult
         tui.draw(app)?;
         // Handle events.
         match tui.events.next().await? {
-            Event::Tick => app.tick(),
+            Event::Tick => app.tick().await?,
             Event::Key(key_event) => handle_key_events(key_event, app).await?,
             Event::Mouse(_) => {}
             Event::Resize(_, _) => {}
             Event::ServerEvent(evt) => {
-                use super::event::ServerEvent::RoomUpdate;
+                app.last_server_message = Instant::now();
+                use super::event::ServerEvent::*;
                 match evt {
                     RoomUpdate { new_state } => {
                         if let Some(old_state) = &app.room {
@@ -104,6 +105,7 @@ async fn run_main_loop<B: Backend>(app: &mut App, tui: &mut Tui<B>) -> DynResult
 
                         app.room = Some(new_state);
                     }
+                    Pong { c } => assert_eq!(app.expected_pong.take(), Some(c)),
                 }
             }
         }
