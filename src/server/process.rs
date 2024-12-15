@@ -1,5 +1,7 @@
 use std::fmt::Display;
 
+use writer::WriteMessageError;
+
 use crate::{
     common::{
         constants::{COMMIT_HASH, CRATE_VERSION},
@@ -32,7 +34,7 @@ pub(crate) async fn process<P: Display + Eq + std::hash::Hash + Clone>(
 
     while let Some(msg) = stream.get_next_message::<ClientMessage>().await? {
         eprintln!("{peer}: {msg:?}");
-        let _: () = process_message(
+        let error = match process_message(
             msg,
             &mut user,
             &mut room,
@@ -41,11 +43,40 @@ pub(crate) async fn process<P: Display + Eq + std::hash::Hash + Clone>(
             &streams,
             &rooms,
         )
-        .await?;
+        .await
+        {
+            Ok(()) => None,
+            Err(err) => match err {
+                ProcessMessageError::WriteMsgErr(write_message_error) => {
+                    return Err(write_message_error.into());
+                }
+                ProcessMessageError::Other(err) => Some(err),
+                ProcessMessageError::DynErr(error) => Some(format!("{error:?}")),
+            },
+        };
+        if let Some(error) = error {
+            stream.write_message(ServerMessage::Error(error)).await?;
+        }
     }
 
     eprintln!("Connection closed `{peer}`");
     Ok(())
+}
+
+#[derive(thiserror::Error, Debug)]
+enum ProcessMessageError {
+    #[error("{:?}", .0)]
+    WriteMsgErr(#[from] WriteMessageError),
+    #[error("{:?}", .0)]
+    Other(String),
+    #[error("{:?}", .0)]
+    DynErr(#[from] Box<dyn std::error::Error>),
+}
+
+impl From<String> for ProcessMessageError {
+    fn from(value: String) -> Self {
+        ProcessMessageError::Other(value)
+    }
 }
 
 async fn process_message<P: Display + Eq + std::hash::Hash + Clone>(
@@ -56,7 +87,7 @@ async fn process_message<P: Display + Eq + std::hash::Hash + Clone>(
     stream: &mut TcpWrapper,
     streams: &TcpStreams<P>,
     rooms: &Rooms<P>,
-) -> Result<(), Box<dyn std::error::Error>> {
+) -> Result<(), ProcessMessageError> {
     Ok(match message {
         ClientMessage::Ping { c } => {
             stream.write_message(ServerMessage::Pong { c }).await?;

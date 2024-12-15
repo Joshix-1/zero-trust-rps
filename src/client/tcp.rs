@@ -42,6 +42,7 @@ pub async fn read_server_messages(
                     .send(Event::ServerEvent(ServerEvent::RoomUpdate { new_state }))
                     .await?
             }
+            Error(string) => panic!("{}", string), // TODO: improve error handling!
         }
     }
 

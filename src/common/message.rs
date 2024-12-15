@@ -128,4 +128,5 @@ pub enum ServerMessage {
     Ping { s: u8 },
     Pong { c: u8 },
     RoomUpdate { new_state: RoomState },
+    Error(String),
 }

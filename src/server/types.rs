@@ -2,7 +2,7 @@ use std::{collections::HashMap, hash::Hash, sync::Arc};
 
 use async_std::{net::TcpStream, sync::Mutex};
 
-use crate::common::message::{RoomId, Round, User};
+use crate::common::message::{RoomId, User};
 
 type ArcMut<T> = Arc<Mutex<T>>;
 pub(crate) type TcpStreams<K> = ArcMut<HashMap<K, TcpStream>>;
