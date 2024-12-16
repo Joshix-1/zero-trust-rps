@@ -1,11 +1,11 @@
 use std::{collections::HashMap, hash::Hash, sync::Arc};
 
-use async_std::{net::TcpStream, sync::Mutex};
+use async_std::sync::Mutex;
 
 use crate::common::message::{RoomId, Round, User};
 
 type ArcMut<T> = Arc<Mutex<T>>;
-pub(crate) type TcpStreams<K> = ArcMut<HashMap<K, TcpStream>>;
+pub(crate) type Connections<K, Conn> = ArcMut<HashMap<K, Conn>>;
 pub(crate) type Rooms<K> = ArcMut<HashMap<RoomId, RoomData<K>>>;
 
 #[derive(Debug, Clone)]

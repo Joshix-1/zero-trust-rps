@@ -1,20 +1,26 @@
 use async_std::net::TcpStream;
 
 use crate::common::{
+    connection::{ConnectionWrapper, Reader, Writer},
     message::{ClientMessage, ServerMessage, PROTOCOL_VERSION},
-    tcp::*,
 };
 
 use super::ClientOptions;
 
-pub async fn initialize_connection(
+async fn create_connection(
     options: &ClientOptions,
-) -> Result<TcpWrapper, Box<dyn std::error::Error>> {
-    eprintln!("Connecting to {}", options.address);
-
+) -> Result<impl ConnectionWrapper, Box<dyn std::error::Error>> {
     let stream = TcpStream::connect(options.address).await?;
 
-    let mut stream: TcpWrapper = stream.into();
+    Ok(crate::common::tcp::wrapper::TcpWrapper::from(stream))
+}
+
+pub async fn initialize_connection(
+    options: &ClientOptions,
+) -> Result<impl ConnectionWrapper, Box<dyn std::error::Error>> {
+    eprintln!("Connecting to {}", options.address);
+
+    let mut stream = create_connection(options).await?;
 
     let (server_version, hash) = match stream.get_next_message::<ServerMessage>().await? {
         Some(ServerMessage::Hello(vprot, vcrate, hash)) => {

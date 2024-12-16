@@ -6,6 +6,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::common::ip_display::IpDisplay;
+use crate::common::tcp::wrapper::TcpWrapper;
 
 use super::options::ServerOptions;
 use super::process::process;
@@ -18,7 +19,7 @@ pub async fn main(options: &ServerOptions) -> Result<(), Box<dyn std::error::Err
     let mut incoming = super::sockets::listen(options).await?;
 
     while let Some(stream) = incoming.next().await {
-        let _: JoinHandle<()> = match stream {
+        let jh: JoinHandle<()> = match stream {
             Ok(stream) => {
                 let streams = streams.clone();
                 let rooms = rooms.clone();
@@ -30,8 +31,13 @@ pub async fn main(options: &ServerOptions) -> Result<(), Box<dyn std::error::Err
                                 let mut guard = streams.lock().await;
                                 (*guard).insert(peer, stream.clone());
                             };
-                            match process(&peer, stream.into(), streams.clone(), rooms.clone())
-                                .await
+                            match process(
+                                &peer,
+                                TcpWrapper::from(stream),
+                                streams.clone(),
+                                rooms.clone(),
+                            )
+                            .await
                             {
                                 Ok(()) => (),
                                 Err(err) => {
@@ -45,7 +51,7 @@ pub async fn main(options: &ServerOptions) -> Result<(), Box<dyn std::error::Err
                                 let mut empty_keys = Vec::new();
                                 for (key, value) in guard.iter_mut() {
                                     let updated = value.users.remove(&peer).is_some();
-                                    if value.users.len() == 0 {
+                                    if value.users.is_empty() {
                                         empty_keys.push(*key);
                                     } else if updated {
                                         updated_rooms.push(*key);
@@ -74,6 +80,7 @@ pub async fn main(options: &ServerOptions) -> Result<(), Box<dyn std::error::Err
                 continue;
             }
         };
+        drop(jh);
     }
     Ok(())
 }

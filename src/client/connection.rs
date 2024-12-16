@@ -1,13 +1,12 @@
 use async_std::channel::{Receiver, SendError, Sender};
-use async_std::net::TcpStream;
 use async_std::stream::StreamExt;
-use reader::GetNextMessageError;
 use thiserror::Error;
-use writer::WriteMessageError;
 
 use crate::client::event::Event;
+use crate::common::connection::{
+    ConnectionWrapper, GetNextMessageError, WriteMessageError, Writer,
+};
 use crate::common::message::{ClientMessage, ServerMessage};
-use crate::common::tcp::*;
 
 #[derive(Error, Debug)]
 pub enum ReadMessagesError {
@@ -21,13 +20,14 @@ pub enum ReadMessagesError {
     UnexpectedServerMessage(&'static str),
 }
 
-pub async fn read_server_messages(
-    mut tcp: TcpWrapper,
+pub async fn read_server_messages<Conn: ConnectionWrapper>(
+    mut conn: Conn,
     sender: Sender<Event>,
 ) -> Result<(), ReadMessagesError> {
     use crate::client::event::ServerEvent;
     use crate::common::message::ServerMessage::*;
-    while let Some(msg) = tcp.get_next_message::<ServerMessage>().await? {
+    // eprintln!("READ: {:?}", std::thread::current());
+    while let Some(msg) = conn.get_next_message::<ServerMessage>().await? {
         match msg {
             Hello(_, _, _) => return Err(ReadMessagesError::UnexpectedServerMessage("hello")),
             // Ping { s } => tcp_sender.send(ClientMessage::Pong { s }).await?,
@@ -48,12 +48,14 @@ pub async fn read_server_messages(
     Ok(())
 }
 
-pub async fn send_messages(
-    mut tcp: TcpStream,
+pub async fn send_messages<Conn: Writer>(
+    mut conn: Conn,
     mut receiver: Receiver<ClientMessage>,
 ) -> Result<(), WriteMessageError> {
+    // eprintln!("SEND: {:?}", std::thread::current());
+
     while let Some(message) = receiver.next().await {
-        tcp.write_message(message).await?;
+        conn.write_message(message).await?;
     }
 
     Ok(())

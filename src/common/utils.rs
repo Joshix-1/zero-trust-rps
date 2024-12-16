@@ -10,9 +10,9 @@ pub fn get_random_bytes<const L: usize>() -> [u8; L] {
 }
 
 /// IT should be sorted
-pub fn hash_users<IT: Iterator<Item = Uuid>>(mut it: IT) -> B3Hash {
+pub fn hash_users<IT: Iterator<Item = Uuid>>(it: IT) -> B3Hash {
     let mut hasher = blake3::Hasher::new();
-    while let Some(uuid) = it.next() {
+    for uuid in it {
         hasher.update(uuid.as_bytes());
     }
     hasher.finalize().into()

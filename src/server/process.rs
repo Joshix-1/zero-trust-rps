@@ -1,22 +1,24 @@
 use std::fmt::Display;
 
-use writer::WriteMessageError;
-
 use crate::{
     common::{
+        connection::{ConnectionWrapper, WriteMessageError, Writer},
         constants::{COMMIT_HASH, CRATE_VERSION},
         message::{ClientMessage, RoomId, ServerMessage, User, UserState, PROTOCOL_VERSION},
-        tcp::*,
     },
     server::utils::send_room_update,
 };
 
-use super::types::{Rooms, TcpStreams};
+use super::types::{Connections, Rooms};
 
-pub(crate) async fn process<P: Display + Eq + std::hash::Hash + Clone>(
+pub(crate) async fn process<
+    P: Display + Eq + std::hash::Hash + Clone,
+    Conn: ConnectionWrapper,
+    W: Writer + Clone,
+>(
     peer: &P,
-    mut stream: TcpWrapper,
-    streams: TcpStreams<P>,
+    mut stream: Conn,
+    streams: Connections<P, W>,
     rooms: Rooms<P>,
 ) -> Result<(), Box<dyn std::error::Error>> {
     eprintln!("Accepted from `{peer}`");
@@ -80,16 +82,20 @@ impl From<String> for ProcessMessageError {
     }
 }
 
-async fn process_message<P: Display + Eq + std::hash::Hash + Clone>(
+async fn process_message<
+    P: Display + Eq + std::hash::Hash + Clone,
+    Conn: ConnectionWrapper,
+    W: Writer + Clone,
+>(
     message: ClientMessage,
     user: &mut Option<User>,
     room: &mut Option<RoomId>,
     peer: &P,
-    stream: &mut TcpWrapper,
-    streams: &TcpStreams<P>,
+    stream: &mut Conn,
+    streams: &Connections<P, W>,
     rooms: &Rooms<P>,
 ) -> Result<(), ProcessMessageError> {
-    Ok(match message {
+    let _: () = match message {
         ClientMessage::Ping { c } => {
             stream.write_message(ServerMessage::Pong { c }).await?;
         }
@@ -99,8 +105,8 @@ async fn process_message<P: Display + Eq + std::hash::Hash + Clone>(
         } => {
             if let Some(old_room_id) = room {
                 // remove from old room
-                if let Some(room) = rooms.lock().await.get_mut(&old_room_id) {
-                    room.users.remove(&peer);
+                if let Some(room) = rooms.lock().await.get_mut(old_room_id) {
+                    room.users.remove(peer);
                 }
                 send_room_update(*old_room_id, rooms, streams).await?;
             }
@@ -124,7 +130,7 @@ async fn process_message<P: Display + Eq + std::hash::Hash + Clone>(
             });
             *room = Some(room_id);
             eprintln!("User {uuid} joined {room_id}");
-            send_room_update(room_id, &rooms, &streams).await?;
+            send_room_update(room_id, rooms, streams).await?;
         }
         ClientMessage::Play { value, round } => {
             round.validate()?;
@@ -160,12 +166,12 @@ async fn process_message<P: Display + Eq + std::hash::Hash + Clone>(
             }
             room.users.insert(peer.clone(), u);
             drop(guard);
-            send_room_update(room_id, &rooms, &streams).await?;
+            send_room_update(room_id, rooms, streams).await?;
         }
         ClientMessage::ConfirmPlay(hash_with_data) => {
             let mut u = user.ok_or_else(|| format!("{peer} not yet in room"))?;
             if let UserState::Played(hash) = u.state {
-                if &hash_with_data.get_hash() != hash.as_ref() {
+                if hash_with_data.get_hash() != hash.as_ref() {
                     Err(format!(
                         "User played wrong hash {} expected {}",
                         hash_with_data.get_hash(),
@@ -200,7 +206,7 @@ async fn process_message<P: Display + Eq + std::hash::Hash + Clone>(
                 .users
                 .insert(peer.clone(), u);
 
-            send_room_update(room_id, &rooms, &streams).await?;
+            send_room_update(room_id, rooms, streams).await?;
         }
         ClientMessage::RoundFinished { round_id } => {
             let mut u = user.ok_or_else(|| format!("{peer} not yet in room"))?;
@@ -231,7 +237,8 @@ async fn process_message<P: Display + Eq + std::hash::Hash + Clone>(
             }
             drop(guard);
 
-            send_room_update(room_id, &rooms, &streams).await?;
+            send_room_update(room_id, rooms, streams).await?;
         }
-    })
+    };
+    Ok(())
 }

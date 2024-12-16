@@ -3,17 +3,18 @@ use std::pin::pin;
 use std::time::{Duration, Instant};
 
 use async_std::channel::unbounded;
-use async_std::task::spawn;
+use async_std::task::{spawn, spawn_local};
 use futures::pin_mut;
 use ratatui::prelude::{Backend, CrosstermBackend};
 use ratatui::Terminal;
 
 use super::app::App;
+use super::connection::{read_server_messages, send_messages};
 use super::event::{Event, EventHandler};
 use super::handlers::handle_key_events;
-use super::tcp::{read_server_messages, send_messages};
 use super::tui::Tui;
 use crate::client::app::RpsState;
+use crate::common::connection::ConnectionWrapper;
 use crate::common::result::DynResult;
 
 use super::ClientOptions;
@@ -31,10 +32,15 @@ pub async fn main(options: &ClientOptions) -> DynResult<()> {
     let terminal = Terminal::new(backend)?;
     let events = EventHandler::new(Duration::from_millis(250));
 
-    let tcp_fut = futures::future::select(
-        spawn(send_messages(stream.get_stream(), cmesg_recv)),
-        spawn(read_server_messages(stream, events.get_sender())),
-    );
+    let tcp_fut = {
+        let writer = stream.get_writer();
+        let events_sender = events.get_sender();
+
+        futures::future::select(
+            spawn(async move { spawn_local(send_messages(writer, cmesg_recv)).await }),
+            spawn(async move { spawn_local(read_server_messages(stream, events_sender)).await }),
+        )
+    };
 
     let mut tui = Tui::new(terminal, events);
     tui.init()?;
@@ -56,7 +62,7 @@ pub async fn main(options: &ClientOptions) -> DynResult<()> {
 
     use futures::future::Either::*;
 
-    Ok(match result {
+    let _: () = match result {
         Left((res, _)) => res?,
         Right((Left((res, _)), _)) => {
             eprintln!("Disconnected");
@@ -66,11 +72,14 @@ pub async fn main(options: &ClientOptions) -> DynResult<()> {
             eprintln!("Disconnected");
             res?
         }
-    })
+    };
+    Ok(())
 }
 
 #[inline]
 async fn run_main_loop<B: Backend>(app: &mut App, tui: &mut Tui<B>) -> DynResult<()> {
+    // eprintln!("MAIN: {:?}", std::thread::current());
+
     // Start the main loop.
     while app.running {
         // Render the user interface.

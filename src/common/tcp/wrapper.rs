@@ -3,12 +3,11 @@ use std::future::Future;
 use async_std::{io::BufReader, net::TcpStream};
 use serde::de::DeserializeOwned;
 
+use crate::common::connection::{GetNextMessageError, Reader, WriteMessageError, Writer};
+
+use super::super::connection::ConnectionWrapper;
 use super::super::constants::BUFFER_SIZE;
-use super::writer::WriteMessageError;
-use super::{
-    reader::{get_next_message, GetNextMessageError},
-    writer::TcpWriterExt,
-};
+use super::reader::get_next_message;
 
 pub struct TcpWrapper {
     writer: TcpStream,
@@ -27,28 +26,22 @@ impl From<TcpStream> for TcpWrapper {
     }
 }
 
-impl TcpWrapper {
-    pub fn get_stream(&self) -> TcpStream {
+impl ConnectionWrapper for TcpWrapper {
+    fn get_writer(&self) -> impl Writer + Clone + 'static {
         self.writer.clone()
     }
 }
 
-pub trait TcpReaderExt {
-    fn get_next_message<T: DeserializeOwned>(
-        &mut self,
-    ) -> impl Future<Output = Result<Option<T>, GetNextMessageError>> + Unpin;
-}
-
-impl TcpReaderExt for TcpWrapper {
+impl Reader for TcpWrapper {
     #[inline]
     fn get_next_message<T: DeserializeOwned>(
         &mut self,
-    ) -> impl Future<Output = Result<Option<T>, GetNextMessageError>> + Unpin {
-        Box::pin(get_next_message(&mut self.reader, &mut self.buffer))
+    ) -> impl Future<Output = Result<Option<T>, GetNextMessageError>> {
+        get_next_message(&mut self.reader, &mut self.buffer)
     }
 }
 
-impl TcpWriterExt for TcpWrapper {
+impl Writer for TcpWrapper {
     #[inline]
     fn write_message<T: serde::Serialize>(
         &mut self,

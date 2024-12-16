@@ -1,4 +1,5 @@
 pub mod blake3;
+pub mod connection;
 pub mod constants;
 pub mod hex;
 pub mod ip_display;

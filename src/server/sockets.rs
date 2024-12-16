@@ -25,7 +25,7 @@ pub async fn listen(
     let addresses = addresses
         .into_iter()
         .map(|addr| SocketAddr::new(addr, options.port))
-        .map(|addr| create_listener(addr));
+        .map(create_listener);
 
     for addr in addresses {
         listeners.push(addr.await?);

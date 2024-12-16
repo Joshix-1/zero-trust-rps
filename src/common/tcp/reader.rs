@@ -3,7 +3,8 @@ use async_std::{
     net::TcpStream,
 };
 use serde::de::DeserializeOwned;
-use thiserror::Error;
+
+use crate::common::connection::GetNextMessageError;
 
 use super::super::constants::BUFFER_SIZE;
 
@@ -20,14 +21,6 @@ async fn get_next_line<'b>(
     } else {
         Some(buffer.as_str())
     })
-}
-
-#[derive(Error, Debug)]
-pub enum GetNextMessageError {
-    #[error("io error: {:?}", .0)]
-    IoErr(#[from] io::Error),
-    #[error("invalid json: {:?}", .0)]
-    JsonErr(#[from] serde_json::Error),
 }
 
 #[inline]

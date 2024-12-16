@@ -33,7 +33,7 @@ impl Blake3Hash for FixedStr20 {
     fn hash_keyed(&self, key: &B3Key, round: &Round) -> B3Hash {
         blake3::Hasher::new_keyed(key)
             .update(&round.round_id.into_original_bytes())
-            .update(self.trim_end_matches(|b| b == '\0').as_bytes())
+            .update(self.trim_end_matches('\0').as_bytes())
             .finalize()
             .into()
     }

@@ -1,10 +1,10 @@
 mod app;
 mod client;
+mod connection;
 mod event;
 mod handlers;
 mod init;
 mod options;
-mod tcp;
 mod tui;
 mod ui;
 

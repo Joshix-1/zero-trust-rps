@@ -1,23 +1,22 @@
 use std::hash::Hash;
 use std::{fmt::Display, future::Future};
 
-use async_std::net::TcpStream;
-
+use crate::common::connection::Writer;
 use crate::common::message::{RoomId, RoomState, ServerMessage::RoomUpdate};
 use crate::common::result::DynResult;
-use crate::common::tcp::TcpWriterExt as _;
 
-use super::types::{RoomData, Rooms, TcpStreams};
+use super::types::{Connections, RoomData, Rooms};
 
 pub async fn for_each_stream<
     'a,
     P: Display + std::hash::Hash + Eq + Clone,
     Fut: Future<Output = DynResult<()>> + 'a,
-    F: Fn(TcpStream) -> Fut,
+    W: Writer + Clone,
+    F: Fn(W) -> Fut,
 >(
     name: &'static str,
     room_id: &RoomId,
-    streams: TcpStreams<P>,
+    streams: Connections<P, W>,
     rooms: Rooms<P>,
     fun: F,
 ) -> DynResult<()> {
@@ -25,7 +24,7 @@ pub async fn for_each_stream<
         for (peer, user) in set.users.iter() {
             let stream = {
                 let mut guard = streams.lock().await;
-                if let Some(stream) = guard.get_mut(&peer) {
+                if let Some(stream) = guard.get_mut(peer) {
                     stream.clone()
                 } else {
                     continue;
@@ -59,12 +58,12 @@ pub async fn get_room_state<P: Hash>(rooms: &Rooms<P>, room_id: RoomId) -> Optio
     })
 }
 
-pub async fn send_room_update<P: Display + std::hash::Hash + Clone + Eq>(
+pub async fn send_room_update<P: Display + std::hash::Hash + Clone + Eq, W: Writer + Clone>(
     room_id: RoomId,
     rooms: &Rooms<P>,
-    streams: &TcpStreams<P>,
+    streams: &Connections<P, W>,
 ) -> DynResult<()> {
-    let new_state = get_room_state(&rooms, room_id)
+    let new_state = get_room_state(rooms, room_id)
         .await
         .ok_or_else(|| format!("No state for {room_id:?}"))?;
 
@@ -75,8 +74,7 @@ pub async fn send_room_update<P: Display + std::hash::Hash + Clone + Eq>(
         rooms.clone(),
         move |mut stream| {
             let new_state = new_state.clone();
-            let future = async move { Ok(stream.write_message(RoomUpdate { new_state }).await?) };
-            future
+            async move { Ok(stream.write_message(RoomUpdate { new_state }).await?) }
         },
     )
     .await
