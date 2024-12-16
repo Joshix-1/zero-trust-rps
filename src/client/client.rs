@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 use async_std::channel::unbounded;
 use async_std::task::{spawn, spawn_local};
 use futures::pin_mut;
+use quinn::VarInt;
 use ratatui::prelude::{Backend, CrosstermBackend};
 use ratatui::Terminal;
 
@@ -19,7 +20,7 @@ use crate::common::result::DynResult;
 use super::ClientOptions;
 
 pub async fn main(options: &ClientOptions) -> DynResult<()> {
-    let (writer, reader) = super::init::initialize_connection(options).await?;
+    let (connection, writer, reader) = super::init::initialize_connection(options).await?;
 
     let (cmsg_send, cmesg_recv) = unbounded();
 
@@ -57,6 +58,8 @@ pub async fn main(options: &ClientOptions) -> DynResult<()> {
     // tui.exit()?;
     // TODO: SHOW CURSOR AGAIN LIKE tui.exit()
     Tui::<CrosstermBackend<Stdout>>::reset()?;
+
+    connection.close(VarInt::from_u32(1), b"Exiting");
 
     use futures::future::Either::*;
 

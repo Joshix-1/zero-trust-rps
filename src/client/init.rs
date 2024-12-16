@@ -1,6 +1,6 @@
 use std::net::SocketAddr;
 
-use quinn::{ClientConfig, Endpoint};
+use quinn::{ClientConfig, Connection, Endpoint};
 use rustls::crypto::aws_lc_rs::default_provider;
 
 use crate::common::{
@@ -12,7 +12,9 @@ use crate::common::{
 
 use super::ClientOptions;
 
-async fn create_connection(options: &ClientOptions) -> DynResult<(impl Writer, impl Reader)> {
+async fn create_connection(
+    options: &ClientOptions,
+) -> DynResult<(Connection, impl Writer, impl Reader)> {
     if let Err(err) = default_provider().install_default() {
         Err(format!("Failed to set default provider: {err:?}"))?
     }
@@ -32,15 +34,17 @@ async fn create_connection(options: &ClientOptions) -> DynResult<(impl Writer, i
 
     let connection = connecting.await?;
 
-    Ok(connection.accept_bi().await?)
+    let (writer, reader) = connection.accept_bi().await?;
+
+    Ok((connection, writer, reader))
 }
 
 pub async fn initialize_connection(
     options: &ClientOptions,
-) -> DynResult<(impl Writer, impl Reader)> {
+) -> DynResult<(Connection, impl Writer, impl Reader)> {
     eprintln!("Connecting to {}", options.address);
 
-    let (mut writer, mut reader) = create_connection(options).await?;
+    let (connection, mut writer, mut reader) = create_connection(options).await?;
 
     let (server_version, hash) = match reader.get_next_message::<ServerMessage>().await? {
         Some(ServerMessage::Hello(vprot, vcrate, hash)) => {
@@ -64,7 +68,7 @@ pub async fn initialize_connection(
     match reader.get_next_message::<ServerMessage>().await? {
         Some(ServerMessage::Pong { c }) if c == random_num => {
             eprintln!("Connected to Server ({server_version}, {hash})");
-            Ok((writer, reader))
+            Ok((connection, writer, reader))
         }
         Some(other) => Err(format!("Got unexpected second message: {other:?}"))?,
         None => Err("Got no message.")?,

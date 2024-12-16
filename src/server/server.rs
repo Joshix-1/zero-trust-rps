@@ -1,6 +1,7 @@
 use async_std::sync::Mutex;
 use async_std::task;
 use async_std::task::JoinHandle;
+use quinn::VarInt;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -40,6 +41,8 @@ pub async fn main(options: &ServerOptions) -> Result<(), Box<dyn std::error::Err
                                 match process(&peer, reader, streams.clone(), rooms.clone()).await {
                                     Ok(()) => (),
                                     Err(err) => {
+                                        connection
+                                            .close(VarInt::from_u32(0), format!("{err}").as_ref());
                                         eprintln!("Disconnected `{peer}`: {err}")
                                     }
                                 };
