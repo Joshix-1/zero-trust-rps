@@ -53,7 +53,15 @@ pub async fn handle_key_events(key_event: KeyEvent, app: &mut App) -> DynResult<
                                 arr[i] = *b;
                             }
                         }
-                        app.curr_play = FixedStr20::new(arr)?;
+                        app.curr_play = match FixedStr20::new(arr) {
+                            Ok(string) => string,
+                            Err(err) => {
+                                for i in err.valid_up_to()..20 {
+                                    arr[i] = 0;
+                                }
+                                FixedStr20::new(arr)?
+                            }
+                        };
 
                         let room = app.room.as_ref().expect("state is InRoom");
 
