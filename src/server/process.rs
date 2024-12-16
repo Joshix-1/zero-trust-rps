@@ -2,7 +2,7 @@ use std::fmt::Display;
 
 use crate::{
     common::{
-        connection::{ConnectionWrapper, WriteMessageError, Writer},
+        connection::{Reader, WriteMessageError, Writer},
         constants::{COMMIT_HASH, CRATE_VERSION},
         message::{ClientMessage, RoomId, ServerMessage, User, UserState, PROTOCOL_VERSION},
     },
@@ -11,11 +11,7 @@ use crate::{
 
 use super::types::{Connections, Rooms};
 
-pub(crate) async fn process<
-    P: Display + Eq + std::hash::Hash + Clone,
-    Conn: ConnectionWrapper,
-    W: Writer + Clone,
->(
+pub(crate) async fn process<P: Display + Eq + std::hash::Hash + Clone, Conn: Reader, W: Writer>(
     peer: &P,
     mut stream: Conn,
     streams: Connections<P, W>,
@@ -23,7 +19,11 @@ pub(crate) async fn process<
 ) -> Result<(), Box<dyn std::error::Error>> {
     eprintln!("Accepted from `{peer}`");
 
-    stream
+    streams
+        .lock()
+        .await
+        .get_mut(peer)
+        .ok_or_else(|| format!("Could not get connection for {peer}"))?
         .write_message(ServerMessage::Hello(
             PROTOCOL_VERSION,
             CRATE_VERSION.into(),
@@ -36,17 +36,7 @@ pub(crate) async fn process<
 
     while let Some(msg) = stream.get_next_message::<ClientMessage>().await? {
         eprintln!("{peer}: {msg:?}");
-        let error = match process_message(
-            msg,
-            &mut user,
-            &mut room,
-            peer,
-            &mut stream,
-            &streams,
-            &rooms,
-        )
-        .await
-        {
+        let error = match process_message(msg, &mut user, &mut room, peer, &streams, &rooms).await {
             Ok(()) => None,
             Err(err) => match err {
                 ProcessMessageError::WriteMsgErr(write_message_error) => {
@@ -58,7 +48,13 @@ pub(crate) async fn process<
         };
         if let Some(error) = error {
             eprintln!("handling message failed: {error}");
-            stream.write_message(ServerMessage::Error(error)).await?;
+            streams
+                .lock()
+                .await
+                .get_mut(peer)
+                .ok_or_else(|| format!("Could not get connection for {peer}"))?
+                .write_message(ServerMessage::Error(error))
+                .await?;
         }
     }
 
@@ -82,22 +78,25 @@ impl From<String> for ProcessMessageError {
     }
 }
 
-async fn process_message<
-    P: Display + Eq + std::hash::Hash + Clone,
-    Conn: ConnectionWrapper,
-    W: Writer + Clone,
->(
+async fn process_message<P: Display + Eq + std::hash::Hash + Clone, W: Writer>(
     message: ClientMessage,
     user: &mut Option<User>,
     room: &mut Option<RoomId>,
     peer: &P,
-    stream: &mut Conn,
     streams: &Connections<P, W>,
     rooms: &Rooms<P>,
 ) -> Result<(), ProcessMessageError> {
     let _: () = match message {
         ClientMessage::Ping { c } => {
-            stream.write_message(ServerMessage::Pong { c }).await?;
+            streams
+                .lock()
+                .await
+                .get_mut(peer)
+                .ok_or_else(|| {
+                    ProcessMessageError::Other(format!("Could not get connection for {peer}"))
+                })?
+                .write_message(ServerMessage::Pong { c })
+                .await?;
         }
         ClientMessage::Join {
             room_id,

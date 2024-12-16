@@ -77,7 +77,7 @@ pub async fn handle_key_events(key_event: KeyEvent, app: &mut App) -> DynResult<
                     Played => {
                         let hash = app.curr_play.hash_keyed(
                             &app.secret,
-                            &app.room
+                            app.room
                                 .as_ref()
                                 .expect("room")
                                 .round

@@ -1,43 +1,12 @@
+use std::fmt::Display;
 use std::hash::Hash;
-use std::{fmt::Display, future::Future};
 
 use crate::common::connection::Writer;
-use crate::common::message::{RoomId, RoomState, ServerMessage::RoomUpdate};
+use crate::common::message::ServerMessage;
+use crate::common::message::{RoomId, RoomState};
 use crate::common::result::DynResult;
 
 use super::types::{Connections, RoomData, Rooms};
-
-pub async fn for_each_stream<
-    'a,
-    P: Display + std::hash::Hash + Eq + Clone,
-    Fut: Future<Output = DynResult<()>> + 'a,
-    W: Writer + Clone,
-    F: Fn(W) -> Fut,
->(
-    name: &'static str,
-    room_id: &RoomId,
-    streams: Connections<P, W>,
-    rooms: Rooms<P>,
-    fun: F,
-) -> DynResult<()> {
-    if let Some(set) = rooms.lock().await.get(room_id) {
-        for (peer, user) in set.users.iter() {
-            let stream = {
-                let mut guard = streams.lock().await;
-                if let Some(stream) = guard.get_mut(peer) {
-                    stream.clone()
-                } else {
-                    continue;
-                }
-            };
-
-            eprintln!("Calling {name} for {peer} ({}) in room {room_id}", user.id);
-            fun(stream).await?;
-        }
-    }
-
-    Ok(())
-}
 
 pub async fn get_room_state<P: Hash>(rooms: &Rooms<P>, room_id: RoomId) -> Option<RoomState> {
     let rooms = rooms.lock().await;
@@ -58,7 +27,7 @@ pub async fn get_room_state<P: Hash>(rooms: &Rooms<P>, room_id: RoomId) -> Optio
     })
 }
 
-pub async fn send_room_update<P: Display + std::hash::Hash + Clone + Eq, W: Writer + Clone>(
+pub async fn send_room_update<P: Display + std::hash::Hash + Clone + Eq, W: Writer>(
     room_id: RoomId,
     rooms: &Rooms<P>,
     streams: &Connections<P, W>,
@@ -67,15 +36,26 @@ pub async fn send_room_update<P: Display + std::hash::Hash + Clone + Eq, W: Writ
         .await
         .ok_or_else(|| format!("No state for {room_id:?}"))?;
 
-    for_each_stream(
-        "room_update",
-        &room_id,
-        streams.clone(),
-        rooms.clone(),
-        move |mut stream| {
-            let new_state = new_state.clone();
-            async move { Ok(stream.write_message(RoomUpdate { new_state }).await?) }
-        },
-    )
-    .await
+    if let Some(set) = rooms.lock().await.get(&room_id) {
+        for (peer, user) in set.users.iter() {
+            let mut guard = streams.lock().await;
+            let stream = if let Some(stream) = guard.get_mut(&peer) {
+                stream
+            } else {
+                continue;
+            };
+
+            eprintln!(
+                "Calling room_update for {peer} ({}) in room {room_id}",
+                user.id
+            );
+            stream
+                .write_message(ServerMessage::RoomUpdate {
+                    new_state: new_state.clone(),
+                })
+                .await?;
+        }
+    }
+
+    Ok(())
 }

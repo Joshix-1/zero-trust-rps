@@ -5,7 +5,6 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::common::ip_display::IpDisplay;
-use crate::common::quic::wrapper::QuicWrapper;
 
 use super::options::ServerOptions;
 use super::process::process;
@@ -23,17 +22,16 @@ pub async fn main(options: &ServerOptions) -> Result<(), Box<dyn std::error::Err
                 let peer: IpDisplay = stream.remote_address().into();
                 match stream.await {
                     Ok(connection) => match connection.open_bi().await {
-                        Ok(connection) => {
+                        Ok((writer, reader)) => {
                             let streams = streams.clone();
                             let rooms = rooms.clone();
                             // TODO: SPAWN not LOCAL!
                             task::spawn_local(async move {
-                                let quic = QuicWrapper::from(connection);
                                 {
                                     let mut guard = streams.lock().await;
-                                    (*guard).insert(peer, quic.writer.clone());
+                                    (*guard).insert(peer, writer);
                                 };
-                                match process(&peer, quic, streams.clone(), rooms.clone()).await {
+                                match process(&peer, reader, streams.clone(), rooms.clone()).await {
                                     Ok(()) => (),
                                     Err(err) => {
                                         eprintln!("Disconnected `{peer}`: {err}")
