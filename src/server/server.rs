@@ -70,7 +70,10 @@ pub async fn main(options: &ServerOptions) -> Result<(), Box<dyn std::error::Err
                                     eprintln!("STREAMS: {:?}", guard.keys());
                                 };
                                 for room in updated_rooms {
-                                    send_room_update(room, &rooms, &streams).await.unwrap();
+                                    if let Err(err) = send_room_update(room, &rooms, &streams).await
+                                    {
+                                        eprintln!("Failed to send room update: {err:?}");
+                                    }
                                 }
                             })
                         }
