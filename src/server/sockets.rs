@@ -1,46 +1,39 @@
 use std::net::SocketAddr;
 
-use async_std::{
-    io,
-    net::{TcpListener, TcpStream},
-    stream::Stream,
-};
-use futures::stream::select_all;
+use quinn::{Endpoint, ServerConfig};
+use rustls_pki_types::{pem::PemObject, CertificateDer, PrivateKeyDer};
 
-use crate::common::constants::{LOCALHOST4, LOCALHOST6, ZERO_ADDR6};
+use crate::common::{
+    constants::{LOCALHOST4, LOCALHOST6, ZERO_ADDR6},
+    result::DynResult,
+};
 
 use super::ServerOptions;
 
-pub async fn listen(
+pub fn read_certs_from_file(
     options: &ServerOptions,
-) -> Result<impl Stream<Item = io::Result<TcpStream>> + Unpin, Box<dyn std::error::Error>> {
+) -> DynResult<(Vec<CertificateDer<'static>>, PrivateKeyDer<'static>)> {
+    let certs =
+        CertificateDer::pem_file_iter(&options.public_pem)?.collect::<Result<Vec<_>, _>>()?;
+
+    let key = PrivateKeyDer::from_pem_file(&options.private_pem)?;
+
+    Ok((certs, key))
+}
+
+pub async fn listen(options: &ServerOptions) -> DynResult<Endpoint> {
     let addresses = if options.public {
         vec![ZERO_ADDR6]
     } else {
         vec![LOCALHOST4, LOCALHOST6]
     };
 
-    let mut listeners = Vec::with_capacity(addresses.len());
+    let (cert_chain, key) = read_certs_from_file(options)?;
+    let server_config = ServerConfig::with_single_cert(cert_chain, key)?;
 
-    let addresses = addresses
-        .into_iter()
-        .map(|addr| SocketAddr::new(addr, options.port))
-        .map(create_listener);
-
-    for addr in addresses {
-        listeners.push(addr.await?);
-    }
-
-    Ok(select_all(
-        listeners
-            .into_iter()
-            .map(TcpListener::into_incoming)
-            .map(Box::pin),
-    ))
-}
-
-async fn create_listener(addr: SocketAddr) -> Result<TcpListener, Box<dyn std::error::Error>> {
-    let listener = TcpListener::bind(addr).await?;
-    eprintln!("Listening on {}", listener.local_addr()?);
-    Ok(listener)
+    Ok(Endpoint::server(
+        server_config,
+        // TODO: listen on ipv6 if not public
+        SocketAddr::new(*addresses.first().unwrap(), options.port),
+    )?)
 }

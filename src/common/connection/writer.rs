@@ -5,7 +5,7 @@ pub enum WriteMessageError {
     #[error("Serializing failed: {:?}", .0)]
     Serialize(#[from] serde_json::error::Error),
     #[error("Writing failed: {:?}", .0)]
-    Writing(#[from] std::io::Error),
+    Writing(#[from] quinn::WriteError),
 }
 
 pub trait Writer: Send {

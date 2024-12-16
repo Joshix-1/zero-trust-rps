@@ -1,4 +1,3 @@
-use async_std::stream::StreamExt;
 use async_std::sync::Mutex;
 use async_std::task;
 use async_std::task::JoinHandle;
@@ -6,7 +5,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::common::ip_display::IpDisplay;
-use crate::common::tcp::wrapper::TcpWrapper;
+use crate::common::quic::wrapper::QuicWrapper;
 
 use super::options::ServerOptions;
 use super::process::process;
@@ -16,64 +15,68 @@ pub async fn main(options: &ServerOptions) -> Result<(), Box<dyn std::error::Err
     let streams = Arc::new(Mutex::new(HashMap::new()));
     let rooms = Arc::new(Mutex::new(HashMap::new()));
 
-    let mut incoming = super::sockets::listen(options).await?;
+    let endpoint = super::sockets::listen(options).await?;
 
-    while let Some(stream) = incoming.next().await {
-        let jh: JoinHandle<()> = match stream {
+    while let Some(stream) = endpoint.accept().await {
+        let jh: JoinHandle<()> = match stream.accept() {
             Ok(stream) => {
-                let streams = streams.clone();
-                let rooms = rooms.clone();
-                task::spawn(async move {
-                    match stream.peer_addr() {
-                        Ok(peer) => {
-                            let peer: IpDisplay = peer.into();
-                            {
-                                let mut guard = streams.lock().await;
-                                (*guard).insert(peer, stream.clone());
-                            };
-                            match process(
-                                &peer,
-                                TcpWrapper::from(stream),
-                                streams.clone(),
-                                rooms.clone(),
-                            )
-                            .await
-                            {
-                                Ok(()) => (),
-                                Err(err) => {
-                                    eprintln!("Disconnected `{peer}`: {err}")
-                                }
-                            };
-                            // CLEAN UP
-                            let mut updated_rooms = vec![];
-                            {
-                                let mut guard = rooms.lock().await;
-                                let mut empty_keys = Vec::new();
-                                for (key, value) in guard.iter_mut() {
-                                    let updated = value.users.remove(&peer).is_some();
-                                    if value.users.is_empty() {
-                                        empty_keys.push(*key);
-                                    } else if updated {
-                                        updated_rooms.push(*key);
+                let peer: IpDisplay = stream.remote_address().into();
+                match stream.await {
+                    Ok(connection) => match connection.accept_bi().await {
+                        Ok(connection) => {
+                            let streams = streams.clone();
+                            let rooms = rooms.clone();
+                            // TODO: SPAWN not LOCAL!
+                            task::spawn_local(async move {
+                                let quic = QuicWrapper::from(connection);
+                                {
+                                    let mut guard = streams.lock().await;
+                                    (*guard).insert(peer, quic.writer.clone());
+                                };
+                                match process(&peer, quic, streams.clone(), rooms.clone()).await {
+                                    Ok(()) => (),
+                                    Err(err) => {
+                                        eprintln!("Disconnected `{peer}`: {err}")
                                     }
+                                };
+                                // CLEAN UP
+                                let mut updated_rooms = vec![];
+                                {
+                                    let mut guard = rooms.lock().await;
+                                    let mut empty_keys = Vec::new();
+                                    for (key, value) in guard.iter_mut() {
+                                        let updated = value.users.remove(&peer).is_some();
+                                        if value.users.is_empty() {
+                                            empty_keys.push(*key);
+                                        } else if updated {
+                                            updated_rooms.push(*key);
+                                        }
+                                    }
+                                    for key in empty_keys {
+                                        guard.remove(&key);
+                                    }
+                                    eprintln!("ROOMS: {:?}", *guard);
+                                };
+                                {
+                                    let mut guard = streams.lock().await;
+                                    (*guard).remove(&peer);
+                                    eprintln!("STREAMS: {:?}", guard.keys());
+                                };
+                                for room in updated_rooms {
+                                    send_room_update(room, &rooms, &streams).await.unwrap();
                                 }
-                                for key in empty_keys {
-                                    guard.remove(&key);
-                                }
-                                eprintln!("ROOMS: {:?}", *guard);
-                            };
-                            {
-                                let mut guard = streams.lock().await;
-                                (*guard).remove(&peer);
-                                eprintln!("STREAMS: {:?}", guard.keys());
-                            };
-                            for room in updated_rooms {
-                                send_room_update(room, &rooms, &streams).await.unwrap();
-                            }
+                            })
                         }
-                        Err(err) => eprintln!("Failed to get peer: {err}"),
+                        Err(err) => {
+                            eprintln!("Failed to accept bi: {err:?}");
+                            continue;
+                        }
+                    },
+                    Err(err) => {
+                        eprintln!("Failed to await connecting: {err:?}");
+                        continue;
                     }
-                })
+                }
             }
             Err(err) => {
                 eprintln!("Failed to get stream: {err}");

@@ -5,8 +5,8 @@ use thiserror::Error;
 
 #[derive(Error, Debug)]
 pub enum GetNextMessageError {
-    #[error("io error: {:?}", .0)]
-    IoErr(#[from] std::io::Error),
+    #[error("read error: {:?}", .0)]
+    ReadErr(#[from] quinn::ReadError),
     #[error("invalid json: {:?}", .0)]
     JsonErr(#[from] serde_json::Error),
 }

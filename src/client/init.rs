@@ -1,23 +1,37 @@
-use async_std::net::TcpStream;
+use std::net::SocketAddr;
+
+use quinn::{ClientConfig, Endpoint};
 
 use crate::common::{
     connection::{ConnectionWrapper, Reader, Writer},
+    constants::{ZERO_ADDR4, ZERO_ADDR6},
     message::{ClientMessage, ServerMessage, PROTOCOL_VERSION},
+    quic::wrapper::QuicWrapper,
+    result::DynResult,
 };
 
 use super::ClientOptions;
 
-async fn create_connection(
-    options: &ClientOptions,
-) -> Result<impl ConnectionWrapper, Box<dyn std::error::Error>> {
-    let stream = TcpStream::connect(options.address).await?;
+async fn create_connection(options: &ClientOptions) -> DynResult<impl ConnectionWrapper> {
+    let client_config = ClientConfig::with_platform_verifier();
 
-    Ok(crate::common::tcp::wrapper::TcpWrapper::from(stream))
+    let endpoint = Endpoint::client(SocketAddr::new(
+        if options.address.is_ipv4() {
+            ZERO_ADDR4
+        } else {
+            ZERO_ADDR6
+        },
+        0,
+    ))?;
+    let connecting =
+        endpoint.connect_with(client_config, options.address, options.domain.as_str())?;
+
+    let connection = connecting.await?;
+
+    Ok(QuicWrapper::from(connection.accept_bi().await?))
 }
 
-pub async fn initialize_connection(
-    options: &ClientOptions,
-) -> Result<impl ConnectionWrapper, Box<dyn std::error::Error>> {
+pub async fn initialize_connection(options: &ClientOptions) -> DynResult<impl ConnectionWrapper> {
     eprintln!("Connecting to {}", options.address);
 
     let mut stream = create_connection(options).await?;

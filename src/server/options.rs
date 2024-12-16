@@ -1,3 +1,5 @@
+use std::path::PathBuf;
+
 use crate::common::constants::{CLAP_LONG_VERSION, DEFAULT_PORT};
 use clap::Parser;
 
@@ -10,4 +12,10 @@ pub struct ServerOptions {
     pub port: u16,
     #[arg(long, default_value_t = false)]
     pub public: bool,
+    #[arg(long)]
+    pub domain: String,
+    #[arg(long)]
+    pub public_pem: PathBuf,
+    #[arg(long)]
+    pub private_pem: PathBuf,
 }

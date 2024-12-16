@@ -32,7 +32,7 @@ pub async fn main(options: &ClientOptions) -> DynResult<()> {
     let terminal = Terminal::new(backend)?;
     let events = EventHandler::new(Duration::from_millis(250));
 
-    let tcp_fut = {
+    let conn_fut = {
         let writer = stream.get_writer();
         let events_sender = events.get_sender();
 
@@ -53,7 +53,7 @@ pub async fn main(options: &ClientOptions) -> DynResult<()> {
 
     pin_mut!(main_loop_fut);
 
-    let result = futures::future::select(main_loop_fut, tcp_fut).await;
+    let result = futures::future::select(main_loop_fut, conn_fut).await;
 
     // Exit the user interface.
     // tui.exit()?;
