@@ -16,6 +16,12 @@ pub async fn main(options: &ServerOptions) -> Result<(), Box<dyn std::error::Err
 
     let endpoint = super::sockets::listen(options).await?;
 
+    eprintln!(
+        "Accepting connections on {} ({})",
+        endpoint.local_addr()?,
+        options.domain
+    );
+
     while let Some(stream) = endpoint.accept().await {
         let jh: JoinHandle<()> = match stream.accept() {
             Ok(stream) => {
