@@ -14,13 +14,12 @@ use super::event::{Event, EventHandler};
 use super::handlers::handle_key_events;
 use super::tui::Tui;
 use crate::client::app::RpsState;
-use crate::common::connection::ConnectionWrapper;
 use crate::common::result::DynResult;
 
 use super::ClientOptions;
 
 pub async fn main(options: &ClientOptions) -> DynResult<()> {
-    let stream = super::init::initialize_connection(options).await?;
+    let (writer, reader) = super::init::initialize_connection(options).await?;
 
     let (cmsg_send, cmesg_recv) = unbounded();
 
@@ -33,12 +32,11 @@ pub async fn main(options: &ClientOptions) -> DynResult<()> {
     let events = EventHandler::new(Duration::from_millis(250));
 
     let conn_fut = {
-        let writer = stream.get_writer();
         let events_sender = events.get_sender();
 
         futures::future::select(
             spawn(async move { spawn_local(send_messages(writer, cmesg_recv)).await }),
-            spawn(async move { spawn_local(read_server_messages(stream, events_sender)).await }),
+            spawn(async move { spawn_local(read_server_messages(reader, events_sender)).await }),
         )
     };
 

@@ -4,16 +4,15 @@ use quinn::{ClientConfig, Endpoint};
 use rustls::crypto::aws_lc_rs::default_provider;
 
 use crate::common::{
-    connection::{ConnectionWrapper, Reader, Writer},
+    connection::{Reader, Writer},
     constants::{ZERO_ADDR4, ZERO_ADDR6},
     message::{ClientMessage, ServerMessage, PROTOCOL_VERSION},
-    quic::wrapper::QuicWrapper,
     result::DynResult,
 };
 
 use super::ClientOptions;
 
-async fn create_connection(options: &ClientOptions) -> DynResult<impl ConnectionWrapper> {
+async fn create_connection(options: &ClientOptions) -> DynResult<(impl Writer, impl Reader)> {
     if let Err(err) = default_provider().install_default() {
         Err(format!("Failed to set default provider: {err:?}"))?
     }
@@ -33,15 +32,17 @@ async fn create_connection(options: &ClientOptions) -> DynResult<impl Connection
 
     let connection = connecting.await?;
 
-    Ok(QuicWrapper::from(connection.accept_bi().await?))
+    Ok(connection.accept_bi().await?)
 }
 
-pub async fn initialize_connection(options: &ClientOptions) -> DynResult<impl ConnectionWrapper> {
+pub async fn initialize_connection(
+    options: &ClientOptions,
+) -> DynResult<(impl Writer, impl Reader)> {
     eprintln!("Connecting to {}", options.address);
 
-    let mut stream = create_connection(options).await?;
+    let (mut writer, mut reader) = create_connection(options).await?;
 
-    let (server_version, hash) = match stream.get_next_message::<ServerMessage>().await? {
+    let (server_version, hash) = match reader.get_next_message::<ServerMessage>().await? {
         Some(ServerMessage::Hello(vprot, vcrate, hash)) => {
             if vprot == PROTOCOL_VERSION {
                 (vcrate, hash)
@@ -56,14 +57,14 @@ pub async fn initialize_connection(options: &ClientOptions) -> DynResult<impl Co
     };
 
     let random_num = rand::random();
-    stream
+    writer
         .write_message(ClientMessage::Ping { c: random_num })
         .await?;
 
-    match stream.get_next_message::<ServerMessage>().await? {
+    match reader.get_next_message::<ServerMessage>().await? {
         Some(ServerMessage::Pong { c }) if c == random_num => {
             eprintln!("Connected to Server ({server_version}, {hash})");
-            Ok(stream)
+            Ok((writer, reader))
         }
         Some(other) => Err(format!("Got unexpected second message: {other:?}"))?,
         None => Err("Got no message.")?,

@@ -3,9 +3,7 @@ use async_std::stream::StreamExt;
 use thiserror::Error;
 
 use crate::client::event::Event;
-use crate::common::connection::{
-    ConnectionWrapper, GetNextMessageError, WriteMessageError, Writer,
-};
+use crate::common::connection::{GetNextMessageError, Reader, WriteMessageError, Writer};
 use crate::common::message::{ClientMessage, ServerMessage};
 
 #[derive(Error, Debug)]
@@ -20,7 +18,7 @@ pub enum ReadMessagesError {
     UnexpectedServerMessage(&'static str),
 }
 
-pub async fn read_server_messages<Conn: ConnectionWrapper>(
+pub async fn read_server_messages<Conn: Reader>(
     mut conn: Conn,
     sender: Sender<Event>,
 ) -> Result<(), ReadMessagesError> {
