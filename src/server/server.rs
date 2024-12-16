@@ -22,7 +22,7 @@ pub async fn main(options: &ServerOptions) -> Result<(), Box<dyn std::error::Err
             Ok(stream) => {
                 let peer: IpDisplay = stream.remote_address().into();
                 match stream.await {
-                    Ok(connection) => match connection.accept_bi().await {
+                    Ok(connection) => match connection.open_bi().await {
                         Ok(connection) => {
                             let streams = streams.clone();
                             let rooms = rooms.clone();

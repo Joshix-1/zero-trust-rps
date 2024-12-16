@@ -1,6 +1,7 @@
 use std::net::SocketAddr;
 
 use quinn::{ClientConfig, Endpoint};
+use rustls::crypto::aws_lc_rs::default_provider;
 
 use crate::common::{
     connection::{ConnectionWrapper, Reader, Writer},
@@ -13,6 +14,10 @@ use crate::common::{
 use super::ClientOptions;
 
 async fn create_connection(options: &ClientOptions) -> DynResult<impl ConnectionWrapper> {
+    if let Err(err) = default_provider().install_default() {
+        Err(format!("Failed to set default provider: {err:?}"))?
+    }
+
     let client_config = ClientConfig::with_platform_verifier();
 
     let endpoint = Endpoint::client(SocketAddr::new(
