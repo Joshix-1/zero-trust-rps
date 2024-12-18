@@ -52,6 +52,8 @@ rustls = { version = "*", default-features = false, features = [
 ] }
 rustls-pki-types = { version = "1.10.1", features = ["std"] }
 bytes = "1.9.0"
+system_dns = "1.0.0"
+ping-rs = "0.1.2"
 
 [build-dependencies]
 shadow-rs = "0.36.0"

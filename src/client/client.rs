@@ -20,7 +20,11 @@ use crate::common::result::DynResult;
 use super::ClientOptions;
 
 pub async fn main(options: &ClientOptions) -> DynResult<()> {
-    let (connection, writer, reader) = super::init::initialize_connection(options).await?;
+    let (connection, writer, reader) = super::init::initialize_connection(
+        options.domain.as_str(),
+        options.fetch_socket_addr().await?,
+    )
+    .await?;
 
     let (cmsg_send, cmesg_recv) = unbounded();
 

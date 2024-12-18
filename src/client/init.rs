@@ -11,15 +11,14 @@ use crate::common::{
     tls_debug::get_public_key,
 };
 
-use super::ClientOptions;
-
 async fn create_connection(
-    options: &ClientOptions,
+    domain: &str,
+    addr: SocketAddr,
 ) -> DynResult<(Connection, impl Writer, impl Reader)> {
     if let Err(err) = default_provider().install_default() {
         Err(format!("Failed to set default provider: {err:?}"))?
     }
-    let client_config = if options.domain == LOCALHOST {
+    let client_config = if domain == LOCALHOST {
         let mut certs = RootCertStore::empty();
         certs.add(get_public_key())?;
         ClientConfig::with_root_certificates(Arc::new(certs))?
@@ -28,15 +27,14 @@ async fn create_connection(
     };
 
     let endpoint = Endpoint::client(SocketAddr::new(
-        if options.get_addr().is_ipv4() {
+        if addr.is_ipv4() {
             ZERO_ADDR4
         } else {
             ZERO_ADDR6
         },
         0,
     ))?;
-    let connecting =
-        endpoint.connect_with(client_config, options.get_addr(), options.domain.as_str())?;
+    let connecting = endpoint.connect_with(client_config, addr, domain)?;
 
     let connection = connecting.await?;
 
@@ -46,11 +44,12 @@ async fn create_connection(
 }
 
 pub async fn initialize_connection(
-    options: &ClientOptions,
+    domain: &str,
+    addr: SocketAddr,
 ) -> DynResult<(Connection, impl Writer, impl Reader)> {
-    eprintln!("Connecting to {}", options.get_addr());
+    eprintln!("Connecting to {addr}");
 
-    let (connection, mut writer, mut reader) = create_connection(options).await?;
+    let (connection, mut writer, mut reader) = create_connection(domain, addr).await?;
 
     let (server_version, hash) = match reader.get_next_message::<ServerMessage>().await? {
         Some(ServerMessage::Hello(vprot, vcrate, hash)) => {
