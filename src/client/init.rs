@@ -1,13 +1,14 @@
-use std::net::SocketAddr;
+use std::{net::SocketAddr, sync::Arc};
 
 use quinn::{ClientConfig, Connection, Endpoint};
-use rustls::crypto::aws_lc_rs::default_provider;
+use rustls::{crypto::aws_lc_rs::default_provider, RootCertStore};
 
 use crate::common::{
     connection::{Reader, Writer},
-    constants::{ZERO_ADDR4, ZERO_ADDR6},
+    constants::{LOCALHOST, ZERO_ADDR4, ZERO_ADDR6},
     message::{ClientMessage, ServerMessage, PROTOCOL_VERSION},
     result::DynResult,
+    tls_debug::get_public_key,
 };
 
 use super::ClientOptions;
@@ -18,8 +19,13 @@ async fn create_connection(
     if let Err(err) = default_provider().install_default() {
         Err(format!("Failed to set default provider: {err:?}"))?
     }
-
-    let client_config = ClientConfig::with_platform_verifier();
+    let client_config = if options.domain == LOCALHOST {
+        let mut certs = RootCertStore::empty();
+        certs.add(get_public_key())?;
+        ClientConfig::with_root_certificates(Arc::new(certs))?
+    } else {
+        ClientConfig::with_platform_verifier()
+    };
 
     let endpoint = Endpoint::client(SocketAddr::new(
         if options.address.is_ipv4() {

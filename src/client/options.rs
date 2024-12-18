@@ -2,16 +2,16 @@ use std::{net::SocketAddr, num::NonZeroU64};
 
 use clap::Parser;
 
-use crate::common::constants::CLAP_LONG_VERSION;
+use crate::common::constants::{CLAP_LONG_VERSION, DEFAULT_ADDR_STRING, LOCALHOST};
 
 #[derive(Parser)]
 #[command(version, about, long_about = None)]
 #[command(propagate_version = true)]
 #[command(long_version = CLAP_LONG_VERSION)]
 pub struct ClientOptions {
-    #[arg(long)]
+    #[arg(long, default_value = DEFAULT_ADDR_STRING, requires("domain"))]
     pub address: SocketAddr,
-    #[arg(long)]
+    #[arg(long, default_value = LOCALHOST)]
     pub domain: String,
     #[arg(long, default_value_t = false)]
     pub hide_inputs: bool,
