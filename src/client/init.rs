@@ -28,7 +28,7 @@ async fn create_connection(
     };
 
     let endpoint = Endpoint::client(SocketAddr::new(
-        if options.address.is_ipv4() {
+        if options.get_addr().is_ipv4() {
             ZERO_ADDR4
         } else {
             ZERO_ADDR6
@@ -36,7 +36,7 @@ async fn create_connection(
         0,
     ))?;
     let connecting =
-        endpoint.connect_with(client_config, options.address, options.domain.as_str())?;
+        endpoint.connect_with(client_config, options.get_addr(), options.domain.as_str())?;
 
     let connection = connecting.await?;
 
@@ -48,7 +48,7 @@ async fn create_connection(
 pub async fn initialize_connection(
     options: &ClientOptions,
 ) -> DynResult<(Connection, impl Writer, impl Reader)> {
-    eprintln!("Connecting to {}", options.address);
+    eprintln!("Connecting to {}", options.get_addr());
 
     let (connection, mut writer, mut reader) = create_connection(options).await?;
 

@@ -7,7 +7,6 @@ use super::hex::OwnedHexStr;
 
 pub const LOCALHOST: &str = "localhost";
 pub const DEFAULT_PORT: u16 = 8111;
-pub const DEFAULT_ADDR_STRING: &str = concatcp!("127.0.0.1", ':', DEFAULT_PORT);
 #[allow(unused)]
 pub const LOCALHOST4: IpAddr = IpAddr::V4(Ipv4Addr::new(127, 0, 0, 1));
 #[allow(unused)]
