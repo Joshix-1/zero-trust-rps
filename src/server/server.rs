@@ -1,28 +1,48 @@
 use async_std::sync::Mutex;
-use async_std::task;
-use async_std::task::JoinHandle;
-use quinn::VarInt;
+use async_std::task::{self, JoinHandle};
+use futures::future::join_all;
+use quinn::{Endpoint, SendStream, VarInt};
 use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::common::ip_display::IpDisplay;
+use crate::common::result::DynResult;
 
 use super::options::ServerOptions;
 use super::process::process;
+use super::types::{Connections, Rooms};
 use super::utils::send_room_update;
 
 pub async fn main(options: &ServerOptions) -> Result<(), Box<dyn std::error::Error>> {
     let streams = Arc::new(Mutex::new(HashMap::new()));
     let rooms = Arc::new(Mutex::new(HashMap::new()));
 
-    let endpoint = super::sockets::listen(options).await?;
+    let futures = super::sockets::listen(options)
+        .await?
+        .into_iter()
+        .map(|endpoint| {
+            eprintln!(
+                "Accepting connections on {} ({})",
+                endpoint
+                    .local_addr()
+                    .map(|addr| format!("{addr}"))
+                    .unwrap_or_else(|err| format!("{err:?}")),
+                options.domain
+            );
+            handle_endpoint(endpoint, streams.clone(), rooms.clone())
+        })
+        .collect::<Vec<_>>();
 
-    eprintln!(
-        "Accepting connections on {} ({})",
-        endpoint.local_addr()?,
-        options.domain
-    );
+    join_all(futures).await;
 
+    Ok(())
+}
+
+async fn handle_endpoint(
+    endpoint: Endpoint,
+    streams: Connections<IpDisplay, SendStream>,
+    rooms: Rooms<IpDisplay>,
+) -> DynResult<()> {
     while let Some(stream) = endpoint.accept().await {
         let jh: JoinHandle<()> = match stream.accept() {
             Ok(stream) => {

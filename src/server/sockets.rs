@@ -1,10 +1,10 @@
-use std::net::SocketAddr;
+use std::net::{SocketAddr, UdpSocket};
 
-use quinn::{Endpoint, ServerConfig};
+use quinn::{default_runtime, Endpoint, EndpointConfig, ServerConfig};
 use rustls_pki_types::{pem::PemObject, CertificateDer, PrivateKeyDer};
 
 use crate::common::{
-    constants::{LOCALHOST4, LOCALHOST6, ZERO_ADDR6},
+    constants::{LOCALHOST4, LOCALHOST6, ZERO_ADDR4, ZERO_ADDR6},
     result::DynResult,
     tls_debug::get_localhost_keys,
 };
@@ -35,19 +35,38 @@ pub fn read_certs_from_file(
     Ok((certs, key))
 }
 
-pub async fn listen(options: &ServerOptions) -> DynResult<Endpoint> {
+pub async fn listen(options: &ServerOptions) -> DynResult<Vec<Endpoint>> {
     let addresses = if options.public {
-        vec![ZERO_ADDR6]
+        vec![ZERO_ADDR6, ZERO_ADDR4]
     } else {
-        vec![LOCALHOST4, LOCALHOST6]
+        vec![LOCALHOST6, LOCALHOST4]
     };
 
     let (cert_chain, key) = read_certs_from_file(options)?;
     let server_config = ServerConfig::with_single_cert(cert_chain, key)?;
 
-    Ok(Endpoint::server(
-        server_config,
-        // TODO: listen on ipv6 if not public
-        SocketAddr::new(*addresses.first().unwrap(), options.port),
-    )?)
+    let mut endpoints = vec![];
+    let mut udp_err: Option<std::io::Error> = None;
+
+    for addr in addresses {
+        let addr = SocketAddr::new(addr, options.port);
+
+        match UdpSocket::bind(addr) {
+            Ok(udp_sock) => endpoints.push(Endpoint::new(
+                EndpointConfig::default(),
+                Some(server_config.clone()),
+                udp_sock,
+                default_runtime().unwrap(),
+            )?),
+            Err(err) => udp_err = Some(err),
+        }
+    }
+    if endpoints.is_empty() {
+        match udp_err {
+            Some(err) => Err(err.into()),
+            None => Err("Could not listen".into()),
+        }
+    } else {
+        Ok(endpoints)
+    }
 }
