@@ -1,5 +1,6 @@
 mod options;
 mod process;
+#[expect(clippy::module_inception)]
 mod server;
 mod sockets;
 mod types;

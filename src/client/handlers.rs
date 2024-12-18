@@ -48,6 +48,7 @@ pub async fn handle_key_events(key_event: KeyEvent, app: &mut App) -> DynResult<
 
                         let input_bytes = app.input.value().as_bytes();
                         let mut arr = [0u8; 20];
+                        #[expect(clippy::needless_range_loop)]
                         for i in 0..20 {
                             if let Some(b) = input_bytes.get(i) {
                                 arr[i] = *b;
@@ -56,6 +57,7 @@ pub async fn handle_key_events(key_event: KeyEvent, app: &mut App) -> DynResult<
                         app.curr_play = match FixedStr20::new(arr) {
                             Ok(string) => string,
                             Err(err) => {
+                                #[expect(clippy::needless_range_loop)]
                                 for i in err.valid_up_to()..20 {
                                     arr[i] = 0;
                                 }

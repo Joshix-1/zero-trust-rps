@@ -23,6 +23,7 @@ pub enum Event {
     #[expect(unused)]
     Resize(u16, u16),
     /// Message from the server
+    #[expect(clippy::enum_variant_names)]
     ServerEvent(ServerEvent),
 }
 
@@ -96,6 +97,7 @@ impl EventHandler {
         }
     }
 
+    #[expect(clippy::needless_lifetimes)]
     pub fn next<'a>(&'a mut self) -> impl Future<Output = Result<Event, RecvError>> + 'a {
         self.receiver.recv()
     }

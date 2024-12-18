@@ -3,7 +3,6 @@ use std::{
     str,
 };
 
-use const_format::assertcp_eq;
 use serde::{de::Visitor, Deserialize, Serialize};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -105,23 +104,28 @@ impl<I: Into<[u8; LEN]>, const LEN: usize, const HLEN: usize> From<I> for OwnedH
     }
 }
 
-macro_rules! owned_hex_str {
-    ($arr:expr) => {{
-        assertcp_eq!(
-            OwnedHexStr::<{ $arr.len() }, { $arr.len() * 2 }>::from_bytes($arr)
-                .into_original_bytes()[0],
-            $arr[0]
-        );
-        OwnedHexStr::<{ $arr.len() }, { $arr.len() * 2 }>::from_bytes($arr)
-    }};
-}
+mod test {
+    use super::OwnedHexStr;
+    use shadow_rs::assertcp_eq;
 
-assertcp_eq!(owned_hex_str!([175, 254]).as_str(), "affe");
-assertcp_eq!(owned_hex_str!([222, 173]).as_str(), "dead");
-assertcp_eq!(owned_hex_str!([42, 233]).as_str(), "2ae9");
-assertcp_eq!(owned_hex_str!([0, 255]).as_str(), "00ff");
-assertcp_eq!(owned_hex_str!([10, 9]).as_str(), "0a09");
-assertcp_eq!(owned_hex_str!([16, 15]).as_str(), "100f");
+    macro_rules! owned_hex_str {
+        ($arr:expr) => {{
+            assertcp_eq!(
+                OwnedHexStr::<{ $arr.len() }, { $arr.len() * 2 }>::from_bytes($arr)
+                    .into_original_bytes()[0],
+                $arr[0]
+            );
+            OwnedHexStr::<{ $arr.len() }, { $arr.len() * 2 }>::from_bytes($arr)
+        }};
+    }
+
+    assertcp_eq!(owned_hex_str!([175, 254]).as_str(), "affe");
+    assertcp_eq!(owned_hex_str!([222, 173]).as_str(), "dead");
+    assertcp_eq!(owned_hex_str!([42, 233]).as_str(), "2ae9");
+    assertcp_eq!(owned_hex_str!([0, 255]).as_str(), "00ff");
+    assertcp_eq!(owned_hex_str!([10, 9]).as_str(), "0a09");
+    assertcp_eq!(owned_hex_str!([16, 15]).as_str(), "100f");
+}
 
 impl<const LEN: usize, const HLEN: usize> AsRef<str> for OwnedHexStr<LEN, HLEN> {
     fn as_ref(&self) -> &str {

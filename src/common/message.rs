@@ -1,5 +1,5 @@
-use fixed_len_str::fixed_len_str;
 use serde::{Deserialize, Serialize};
+pub use string::FixedStr20;
 use uuid::Uuid;
 
 use super::{
@@ -27,7 +27,12 @@ impl AsRef<str> for Hash {
     }
 }
 
-fixed_len_str!(20);
+mod string {
+    #![expect(clippy::partialeq_ne_impl)]
+    use fixed_len_str::fixed_len_str;
+
+    fixed_len_str!(20);
+}
 
 impl Blake3Hash for FixedStr20 {
     fn hash_keyed(&self, key: &B3Key, round: &Round) -> B3Hash {
@@ -70,7 +75,7 @@ impl HashWithData {
                 hash: _,
                 key: _,
                 data,
-            } => data.as_ref().trim_end_matches(|p| p == '\0'),
+            } => data.as_ref().trim_end_matches('\0'),
         }
     }
 

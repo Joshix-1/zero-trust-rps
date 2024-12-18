@@ -39,7 +39,7 @@ pub async fn send_room_update<P: Display + std::hash::Hash + Clone + Eq, W: Writ
     if let Some(set) = rooms.lock().await.get(&room_id) {
         for (peer, user) in set.users.iter() {
             let mut guard = streams.lock().await;
-            let stream = if let Some(stream) = guard.get_mut(&peer) {
+            let stream = if let Some(stream) = guard.get_mut(peer) {
                 stream
             } else {
                 continue;

@@ -26,6 +26,7 @@ shadow!(build);
 pub type CommitHash = OwnedHexStr<32, 64>;
 pub const COMMIT_HASH: CommitHash = CommitHash::from_hex_str(build::COMMIT_HASH);
 
+#[expect(clippy::const_is_empty)]
 const TAG_BRANCH: &str = {
     if build::TAG.is_empty() {
         concatcp!("\ntag:          ", build::TAG)
