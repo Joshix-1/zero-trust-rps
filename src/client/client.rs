@@ -102,6 +102,7 @@ async fn run_main_loop<B: Backend>(app: &mut App, tui: &mut Tui<B>) -> DynResult
                     RoomUpdate { new_state } => {
                         if let Some(old_state) = &app.room {
                             // TODO: calculate diff and stuff
+                            // TODO: Store states of users in HashMap to verify!
                             assert_eq!(new_state.id, old_state.id);
                         }
                         if let Some(ref round) = new_state.round {

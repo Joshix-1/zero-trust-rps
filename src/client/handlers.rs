@@ -33,6 +33,7 @@ pub async fn handle_key_events(key_event: KeyEvent, app: &mut App) -> DynResult<
         }
         InputMode::Editing => match key_event.code {
             KeyCode::Enter => {
+                // TODO: ONLY ALLOW ACTION IF SERVER WILL ALLOW IT
                 use super::app::RpsState::*;
                 match app.state {
                     BeforeRoom => {
