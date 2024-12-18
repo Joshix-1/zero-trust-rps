@@ -2932,7 +2932,6 @@ dependencies = [
  "quinn",
  "rand",
  "ratatui",
- "rustls",
  "rustls-pki-types",
  "serde",
  "serde_json",

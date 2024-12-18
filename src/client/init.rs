@@ -1,7 +1,7 @@
 use std::{net::SocketAddr, sync::Arc};
 
+use quinn::rustls::{crypto::aws_lc_rs::default_provider, RootCertStore};
 use quinn::{ClientConfig, Connection, Endpoint};
-use rustls::{crypto::aws_lc_rs::default_provider, RootCertStore};
 
 use crate::common::{
     connection::{Reader, Writer},

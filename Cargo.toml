@@ -45,11 +45,6 @@ quinn = { version = "0.11.6", default-features = false, features = [
     "rustls-aws-lc-rs",
     "platform-verifier",
 ] }
-rustls = { version = "*", default-features = false, features = [
-    "aws_lc_rs",
-    "std",
-    "tls12",
-] }
 rustls-pki-types = { version = "1.10.1", features = ["std"] }
 bytes = "1.9.0"
 system_dns = "1.0.0"
