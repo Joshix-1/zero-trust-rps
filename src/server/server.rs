@@ -6,6 +6,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::common::ip_display::IpDisplay;
+use crate::common::quic::reader::QuicReader;
 use crate::common::result::DynResult;
 
 use super::options::ServerOptions;
@@ -58,7 +59,14 @@ async fn handle_endpoint(
                                     let mut guard = streams.lock().await;
                                     (*guard).insert(peer, writer);
                                 };
-                                match process(&peer, reader, streams.clone(), rooms.clone()).await {
+                                match process(
+                                    &peer,
+                                    QuicReader::from(reader),
+                                    streams.clone(),
+                                    rooms.clone(),
+                                )
+                                .await
+                                {
                                     Ok(()) => (),
                                     Err(err) => {
                                         connection

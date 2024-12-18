@@ -10,7 +10,7 @@ use crate::common::connection::{WriteMessageError, Writer};
 impl Writer for SendStream {
     async fn write_message<T: Serialize>(&mut self, value: T) -> Result<(), WriteMessageError> {
         let mut json = serde_json::to_string(&value)?;
-        json.push_str("\r\n");
+        json.push_str(super::MESSAGE_TERMINATION);
 
         self.write_chunk(Bytes::copy_from_slice(json.as_bytes()))
             .await?;

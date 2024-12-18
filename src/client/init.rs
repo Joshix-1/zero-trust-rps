@@ -3,6 +3,7 @@ use std::{net::SocketAddr, sync::Arc};
 use quinn::rustls::{crypto::aws_lc_rs::default_provider, RootCertStore};
 use quinn::{ClientConfig, Connection, Endpoint};
 
+use crate::common::quic::reader::QuicReader;
 use crate::common::{
     connection::{Reader, Writer},
     constants::{LOCALHOST, ZERO_ADDR4, ZERO_ADDR6},
@@ -40,7 +41,7 @@ async fn create_connection(
 
     let (writer, reader) = connection.accept_bi().await?;
 
-    Ok((connection, writer, reader))
+    Ok((connection, writer, QuicReader::from(reader)))
 }
 
 pub async fn initialize_connection(
