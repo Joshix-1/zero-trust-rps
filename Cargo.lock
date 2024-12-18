@@ -2194,15 +2194,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "system_dns"
-version = "1.0.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "702bcb12526489fd726f43c3a9287b9658f6c9944cebe4fa911efffbc489ea4e"
-dependencies = [
- "libc",
-]
-
-[[package]]
 name = "thiserror"
 version = "1.0.69"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2936,7 +2927,6 @@ dependencies = [
  "serde",
  "serde_json",
  "shadow-rs",
- "system_dns",
  "thiserror 2.0.5",
  "tui-input",
  "uuid",

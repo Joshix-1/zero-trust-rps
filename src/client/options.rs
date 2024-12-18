@@ -5,9 +5,8 @@ use std::{
     time::Duration,
 };
 
-use async_std::task::spawn_blocking;
+use async_std::net::ToSocketAddrs as _;
 use clap::Parser;
-use system_dns::{system_resolve_ipv4, system_resolve_ipv6};
 
 use crate::common::{
     constants::{CLAP_LONG_VERSION, DEFAULT_PORT, LOCALHOST},
@@ -38,14 +37,13 @@ impl ClientOptions {
 
     async fn fetch_ip(&self) -> DynResult<IpAddr> {
         const TIMEOUT: Duration = Duration::from_secs(1);
-        let domain1 = self.domain.clone();
-        let domain2 = self.domain.clone();
-        let (ipv4s, ipv6s) = futures::join!(
-            spawn_blocking(move || system_resolve_ipv4(domain2.as_str())),
-            spawn_blocking(move || system_resolve_ipv6(domain1.as_str())),
-        );
-        let ipv4s = ipv4s?;
-        let ipv6s = ipv6s?;
+
+        let addrs = (self.domain.as_str(), 0u16).to_socket_addrs().await?;
+
+        let (ipv4s, ipv6s) = addrs
+            .into_iter()
+            .map(|s| s.ip())
+            .partition::<Vec<_>, _>(|ip| ip.is_ipv4());
 
         if ipv4s.is_empty() && ipv6s.is_empty() {
             Err(format!("Failed to resolve {}", self.domain))?
