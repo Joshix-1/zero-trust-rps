@@ -14,8 +14,8 @@ pub struct ServerOptions {
     pub public: bool,
     #[arg(long, default_value = LOCALHOST, requires("public_pem"), requires("private_pem"))]
     pub domain: String,
-    #[arg(long)]
+    #[arg(long, requires("private_pem"))]
     pub public_pem: Option<PathBuf>,
-    #[arg(long)]
+    #[arg(long, requires("public_pem"))]
     pub private_pem: Option<PathBuf>,
 }
