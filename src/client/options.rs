@@ -58,6 +58,7 @@ impl ClientOptions {
             .collect();
 
         for ip in interlaced.into_iter().chain(left).chain(right) {
+            // TODO: replace ping with UDP on configured port
             match ping_rs::send_ping_async(&ip, TIMEOUT, Arc::new(&[]), None).await {
                 Ok(result) => {
                     return Ok(result.address);
