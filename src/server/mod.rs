@@ -1,5 +1,5 @@
 mod options;
-mod process;
+pub mod process;
 #[expect(clippy::module_inception)]
 mod server;
 mod sockets;

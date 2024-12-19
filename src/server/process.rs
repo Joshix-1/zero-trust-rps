@@ -2,21 +2,41 @@ use std::fmt::Display;
 
 use crate::{
     common::{
-        connection::{Reader, WriteMessageError, Writer},
+        connection::{GetNextMessageError, Reader, WriteMessageError, Writer},
         constants::{COMMIT_HASH, CRATE_VERSION},
         message::{ClientMessage, RoomId, ServerMessage, User, UserState, PROTOCOL_VERSION},
     },
     server::utils::send_room_update,
 };
 
-use super::types::{Connections, Rooms};
+use super::{
+    types::{Connections, Rooms},
+    utils::SendRoomUpdateError,
+};
+
+#[derive(thiserror::Error, Debug)]
+pub enum ProcessError {
+    #[error("{:?}", .0)]
+    WriteMessageErr(#[from] WriteMessageError),
+    #[error("{:?}", .0)]
+    ReadMessageErr(#[from] GetNextMessageError),
+    #[error("{:?}", .0)]
+    ProcessErr(#[from] ProcessMessageError),
+    #[error("{}", .0)]
+    Other(String),
+}
+impl From<String> for ProcessError {
+    fn from(value: String) -> Self {
+        ProcessError::Other(value)
+    }
+}
 
 pub(crate) async fn process<P: Display + Eq + std::hash::Hash + Clone, Conn: Reader, W: Writer>(
     peer: &P,
     mut stream: Conn,
     streams: Connections<P, W>,
     rooms: Rooms<P>,
-) -> Result<(), Box<dyn std::error::Error>> {
+) -> Result<(), ProcessError> {
     eprintln!("Accepted from `{peer}`");
 
     streams
@@ -39,11 +59,16 @@ pub(crate) async fn process<P: Display + Eq + std::hash::Hash + Clone, Conn: Rea
         let error = match process_message(msg, &mut user, &mut room, peer, &streams, &rooms).await {
             Ok(()) => None,
             Err(err) => match err {
-                ProcessMessageError::WriteMsgErr(write_message_error) => {
+                ProcessMessageError::WriteMsgErr(write_message_error)
+                | ProcessMessageError::SendRoomUpdateErr(SendRoomUpdateError::WriteMessageError(
+                    write_message_error,
+                )) => {
                     return Err(write_message_error.into());
                 }
-                ProcessMessageError::Other(err) => Some(err),
-                ProcessMessageError::DynErr(error) => Some(format!("{error:?}")),
+                ProcessMessageError::Other(err)
+                | ProcessMessageError::SendRoomUpdateErr(SendRoomUpdateError::Other(err)) => {
+                    Some(err)
+                }
             },
         };
         if let Some(error) = error {
@@ -63,13 +88,13 @@ pub(crate) async fn process<P: Display + Eq + std::hash::Hash + Clone, Conn: Rea
 }
 
 #[derive(thiserror::Error, Debug)]
-enum ProcessMessageError {
+pub enum ProcessMessageError {
     #[error("{:?}", .0)]
     WriteMsgErr(#[from] WriteMessageError),
     #[error("{:?}", .0)]
-    Other(String),
+    SendRoomUpdateErr(#[from] SendRoomUpdateError),
     #[error("{:?}", .0)]
-    DynErr(#[from] Box<dyn std::error::Error>), // TODO: UNBOX this to properly handle all WriteMessageErrors
+    Other(String),
 }
 
 impl From<String> for ProcessMessageError {

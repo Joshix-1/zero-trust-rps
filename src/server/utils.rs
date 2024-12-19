@@ -1,10 +1,9 @@
 use std::fmt::Display;
 use std::hash::Hash;
 
-use crate::common::connection::Writer;
+use crate::common::connection::{WriteMessageError, Writer};
 use crate::common::message::ServerMessage;
 use crate::common::message::{RoomId, RoomState};
-use crate::common::result::DynResult;
 
 use super::types::{Connections, RoomData, Rooms};
 
@@ -27,11 +26,24 @@ pub async fn get_room_state<P: Hash>(rooms: &Rooms<P>, room_id: RoomId) -> Optio
     })
 }
 
+#[derive(thiserror::Error, Debug)]
+pub enum SendRoomUpdateError {
+    #[error("{:?}", .0)]
+    WriteMessageError(#[from] WriteMessageError),
+    #[error("{}", .0)]
+    Other(String),
+}
+impl From<String> for SendRoomUpdateError {
+    fn from(value: String) -> Self {
+        SendRoomUpdateError::Other(value)
+    }
+}
+
 pub async fn send_room_update<P: Display + std::hash::Hash + Clone + Eq, W: Writer>(
     room_id: RoomId,
     rooms: &Rooms<P>,
     streams: &Connections<P, W>,
-) -> DynResult<()> {
+) -> Result<(), SendRoomUpdateError> {
     let new_state = get_room_state(rooms, room_id)
         .await
         .ok_or_else(|| format!("No state for {room_id:?}"))?;

@@ -14,7 +14,7 @@ use super::process::process;
 use super::types::{Connections, Rooms};
 use super::utils::send_room_update;
 
-pub async fn main(options: &ServerOptions) -> Result<(), Box<dyn std::error::Error>> {
+pub async fn main(options: &ServerOptions) -> DynResult<()> {
     let streams = Arc::new(Mutex::new(HashMap::new()));
     let rooms = Arc::new(Mutex::new(HashMap::new()));
 
@@ -53,8 +53,7 @@ async fn handle_endpoint(
                         Ok((writer, reader)) => {
                             let streams = streams.clone();
                             let rooms = rooms.clone();
-                            // TODO: SPAWN not LOCAL!
-                            task::spawn_local(async move {
+                            task::spawn(async move {
                                 {
                                     let mut guard = streams.lock().await;
                                     (*guard).insert(peer, writer);
