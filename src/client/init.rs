@@ -1,7 +1,8 @@
 use std::{net::SocketAddr, sync::Arc};
 
+use futures::future::select_ok;
 use quinn::rustls::{crypto::aws_lc_rs::default_provider, RootCertStore};
-use quinn::{ClientConfig, Connection, Endpoint};
+use quinn::{ClientConfig, Connection, ConnectionError, Endpoint};
 
 use crate::common::quic::reader::QuicReader;
 use crate::common::{
@@ -28,32 +29,45 @@ async fn create_connection(
         ClientConfig::with_platform_verifier()
     };
 
-    let mut error: Option<Box<dyn std::error::Error>> = None;
-
-    for ip in options.resolve_to_ips().await? {
-        let endpoint = Endpoint::client(SocketAddr::new(
-            if ip.is_ipv4() { ZERO_ADDR4 } else { ZERO_ADDR6 },
-            0,
-        ))?;
-        let connecting = endpoint.connect_with(
-            client_config.clone(),
-            SocketAddr::new(ip, options.port),
-            options.domain.as_str(),
-        )?;
-
-        match connecting.await {
-            Ok(connection) => {
-                let (writer, reader) = connection.accept_bi().await?;
-
-                return Ok((connection, writer, QuicReader::from(reader)));
-            }
-            Err(err) => error = Some(err.into()),
-        }
+    enum Error {
+        Fatal(Box<dyn std::error::Error>),
+        Conn(ConnectionError),
     }
-    if let Some(err) = error {
-        Err(err)
-    } else {
-        Err(format!("Could not connect to {}:{}", options.domain, options.port).into())
+
+    let futures = options.resolve_to_ips().await?.into_iter().map(|ip| {
+        let client_config = client_config.clone();
+        Box::pin(async move {
+            let endpoint = Endpoint::client(SocketAddr::new(
+                if ip.is_ipv4() { ZERO_ADDR4 } else { ZERO_ADDR6 },
+                0,
+            ))
+            .map_err(|err| Error::Fatal(err.into()))?;
+
+            let connecting = endpoint
+                .connect_with(
+                    client_config.clone(),
+                    SocketAddr::new(ip, options.port),
+                    options.domain.as_str(),
+                )
+                .map_err(|err| Error::Fatal(err.into()))?;
+
+            connecting.await.map_err(Error::Conn)
+        })
+    });
+
+    match select_ok(futures).await {
+        Ok((connection, _)) => {
+            let (writer, reader) = connection.accept_bi().await?;
+            Ok((connection, writer, QuicReader::from(reader)))
+        }
+        Err(err) => match err {
+            Error::Fatal(err) => Err(err),
+            Error::Conn(err) => Err(format!(
+                "Could not connect to {}:{} ({err:?})",
+                options.domain, options.port
+            )
+            .into()),
+        },
     }
 }
 
