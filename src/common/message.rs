@@ -44,7 +44,7 @@ impl Blake3Hash for FixedStr20 {
     }
 }
 
-#[derive(Serialize, Deserialize, Debug, Clone, Copy)]
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HashWithData {
     B3sum {
         data: FixedStr20,
@@ -86,6 +86,16 @@ impl HashWithData {
                 key: _,
                 data: _,
             } => format!("{hash}"),
+        }
+    }
+
+    pub fn as_hash(&self) -> Hash {
+        match self {
+            HashWithData::B3sum {
+                data: _,
+                hash,
+                key: _,
+            } => Hash::B3sum(*hash),
         }
     }
 }

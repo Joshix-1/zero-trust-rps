@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::io::Stdout;
 use std::pin::pin;
 use std::time::{Duration, Instant};
@@ -97,9 +98,77 @@ async fn run_main_loop<B: Backend>(app: &mut App, tui: &mut Tui<B>) -> DynResult
                 match evt {
                     RoomUpdate { new_state } => {
                         if let Some(old_state) = &app.room {
-                            // TODO: calculate diff and stuff
-                            // TODO: Store states of users in HashMap to verify!
                             assert_eq!(new_state.id, old_state.id);
+                        }
+                        let mut old_cache_keys = app.cache.keys().copied().collect::<HashSet<_>>();
+                        for user in &new_state.users {
+                            old_cache_keys.remove(&user.id);
+                            // TODO: Do not exit client on error!
+                            let id = user.id;
+                            match app.cache.get(&user.id) {
+                                None => match user.state {
+                                    InRoom => {
+                                        app.cache.insert(user.id, InRoom);
+                                    }
+                                    state => {
+                                        Err(format!("user {id} joined game in state {state:?}"))?
+                                    }
+                                },
+                                Some(InRoom) => match user.state {
+                                    InRoom => (),
+                                    Played(hash) => {
+                                        app.cache.insert(user.id, Played(hash));
+                                    }
+                                    Confirmed(_) => {
+                                        Err(format!("user {id} confirmed without playing before"))?
+                                    }
+                                },
+                                Some(Played(hash)) => match user.state {
+                                    InRoom => Err(format!(
+                                        "user {id} switched to state InRoom without confirming {hash:?}"
+                                    ))?,
+                                    Played(new_hash) => {
+                                        if *hash != new_hash {
+                                            Err(format!(
+                                                "user {id} changed hash from {hash:?} to {new_hash:?} without confirming"
+                                            ))?
+                                        }
+                                    },
+                                    Confirmed(hash_with_data) => {
+                                        if hash_with_data.as_hash() != *hash {
+                                            Err(format!(
+                                                "user {id} did not confirm {hash:?}, instead played: {hash_with_data:?}"
+                                            ))?
+                                        }
+                                        app.cache.insert(user.id, Confirmed(hash_with_data));
+                                        hash_with_data.verify(
+                                            new_state.round.as_ref().ok_or_else(
+                                                || format!("No current round while {id} confirmed")
+                                            )?
+                                        )?
+                                    },
+                                },
+                                Some(Confirmed(hash_with_data)) => {
+                                    match user.state {
+                                        InRoom => {
+                                            app.cache.insert(user.id, InRoom);
+                                        },
+                                        Played(hash) => Err(format!(
+                                            "user {id} played {hash:?} directly after confirming without being in room before"
+                                        ))?,
+                                        Confirmed(new_hash_with_data) => {
+                                            if *hash_with_data != new_hash_with_data {
+                                                Err(format!(
+                                                    "user {id} changed confirmation from {hash_with_data:?} to {new_hash_with_data:?}"
+                                                ))?
+                                            }
+                                        },
+                                    }
+                                },
+                            }
+                        }
+                        for key in old_cache_keys {
+                            app.cache.remove(&key);
                         }
                         if let Some(ref round) = new_state.round {
                             round.validate()?;

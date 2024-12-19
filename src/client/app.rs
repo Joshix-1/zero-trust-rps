@@ -1,4 +1,5 @@
 use std::{
+    collections::HashMap,
     num::NonZeroU64,
     time::{Duration, Instant},
 };
@@ -9,7 +10,7 @@ use uuid::Uuid;
 
 use crate::common::{
     blake3::B3Key,
-    message::{ClientMessage, FixedStr20, RoomState},
+    message::{ClientMessage, FixedStr20, RoomState, UserState},
     result::DynResult,
     utils::get_random_bytes,
 };
@@ -47,6 +48,7 @@ pub struct App {
     pub secret: B3Key,
     pub curr_play: FixedStr20,
     pub room: Option<RoomState>,
+    pub cache: HashMap<Uuid, UserState>,
 
     pub last_server_message: Instant,
     pub expected_pong: Option<u8>,
@@ -72,6 +74,7 @@ impl App {
             last_server_message: Instant::now(),
             expected_pong: None,
             timeout: opts.get_timeout(),
+            cache: HashMap::new(),
         }
     }
 
