@@ -9,8 +9,8 @@ pub enum WriteMessageError {
 }
 
 pub trait Writer: Send {
-    fn write_message<T: Serialize>(
+    fn write_message<T: Serialize + Send>(
         &mut self,
         value: T,
-    ) -> impl std::future::Future<Output = Result<(), WriteMessageError>>;
+    ) -> impl std::future::Future<Output = Result<(), WriteMessageError>> + Send;
 }

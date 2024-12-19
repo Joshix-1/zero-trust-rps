@@ -3,7 +3,7 @@ use std::pin::pin;
 use std::time::{Duration, Instant};
 
 use async_std::channel::unbounded;
-use async_std::task::{spawn, spawn_local};
+use async_std::task::spawn;
 use futures::pin_mut;
 use quinn::VarInt;
 use ratatui::prelude::{Backend, CrosstermBackend};
@@ -36,8 +36,8 @@ pub async fn main(options: &ClientOptions) -> DynResult<()> {
         let events_sender = events.get_sender();
 
         futures::future::select(
-            spawn(async move { spawn_local(send_messages(writer, cmesg_recv)).await }),
-            spawn(async move { spawn_local(read_server_messages(reader, events_sender)).await }),
+            spawn(send_messages(writer, cmesg_recv)),
+            spawn(read_server_messages(reader, events_sender)),
         )
     };
 

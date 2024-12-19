@@ -18,7 +18,7 @@ pub enum ReadMessagesError {
     UnexpectedServerMessage(&'static str),
 }
 
-pub async fn read_server_messages<Conn: Reader>(
+pub async fn read_server_messages<Conn: Reader + Send>(
     mut conn: Conn,
     sender: Sender<Event>,
 ) -> Result<(), ReadMessagesError> {
@@ -46,7 +46,7 @@ pub async fn read_server_messages<Conn: Reader>(
     Ok(())
 }
 
-pub async fn send_messages<Conn: Writer>(
+pub async fn send_messages<Conn: Writer + Send>(
     mut conn: Conn,
     mut receiver: Receiver<ClientMessage>,
 ) -> Result<(), WriteMessageError> {

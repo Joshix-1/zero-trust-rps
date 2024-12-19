@@ -12,7 +12,7 @@ pub enum GetNextMessageError {
 }
 
 pub trait Reader {
-    fn get_next_message<T: DeserializeOwned>(
+    fn get_next_message<T: DeserializeOwned + Send>(
         &mut self,
-    ) -> impl Future<Output = Result<Option<T>, GetNextMessageError>>;
+    ) -> impl Future<Output = Result<Option<T>, GetNextMessageError>> + Send;
 }
