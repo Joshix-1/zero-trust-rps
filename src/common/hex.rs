@@ -109,7 +109,7 @@ impl<I: Into<[u8; LEN]>, const LEN: usize, const HLEN: usize> From<I> for OwnedH
 
 mod test {
     use super::OwnedHexStr;
-    use shadow_rs::assertcp_eq;
+    use const_format::assertcp_eq;
 
     macro_rules! owned_hex_str {
         ($arr:expr) => {{
