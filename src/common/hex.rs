@@ -13,6 +13,7 @@ pub struct OwnedHexStr<const LEN: usize, const HLEN: usize> {
 impl<const LEN: usize, const HLEN: usize> OwnedHexStr<LEN, HLEN> {
     const __76560: () = assert!(2 * LEN == HLEN);
 
+    #[expect(clippy::char_lit_as_u8)]
     pub const fn from_bytes(value: [u8; LEN]) -> Self {
         let mut hex_str = [0; HLEN];
 
@@ -36,6 +37,8 @@ impl<const LEN: usize, const HLEN: usize> OwnedHexStr<LEN, HLEN> {
         OwnedHexStr { hex_str }
     }
 
+    #[expect(clippy::char_lit_as_u8)]
+    #[allow(clippy::wrong_self_convention)]
     pub const fn into_original_bytes(&self) -> [u8; LEN] {
         let mut bytes = [0; LEN];
 
@@ -160,6 +163,7 @@ impl<'de, const LEN: usize, const HLEN: usize> Deserialize<'de> for OwnedHexStr<
         D: serde::Deserializer<'de>,
     {
         struct VisitorImpl<const LEN: usize, const HLEN: usize>;
+        #[expect(clippy::needless_lifetimes)]
         impl<'de, const LEN: usize, const HLEN: usize> Visitor<'de> for VisitorImpl<LEN, HLEN> {
             type Value = OwnedHexStr<LEN, HLEN>;
 
@@ -178,7 +182,7 @@ impl<'de, const LEN: usize, const HLEN: usize> Deserialize<'de> for OwnedHexStr<
                     )))
                 } else if !val.is_ascii() {
                     Err(E::custom("Expected ASCII string"))
-                } else if let Some(ch) = val.chars().filter(|ch| !ch.is_ascii_hexdigit()).next() {
+                } else if let Some(ch) = val.chars().find(|ch| !ch.is_ascii_hexdigit()) {
                     Err(E::custom(format!("Expected hex digit, got {ch:?}")))
                 } else {
                     let mut hex_str = [0; HLEN];
