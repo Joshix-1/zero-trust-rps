@@ -34,7 +34,6 @@ serde = { version = "1.0.215", features = ["derive"] }
 serde_json = "1.0.133"
 thiserror = "2.0.5"
 ratatui = "0.29.0"
-color-eyre = "0.6.3"
 crossterm = { version = "0.28.1", features = ["event-stream"] }
 fixed_len_str = { version = "0.3.3", features = ["serde_support"] }
 tui-input = "0.11.1"
