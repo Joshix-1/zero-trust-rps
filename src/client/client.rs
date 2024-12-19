@@ -180,11 +180,15 @@ async fn run_main_loop<B: Backend>(app: &mut App, tui: &mut Tui<B>) -> DynResult
                             .ok_or("we should be in the room we get updates from")?;
 
                         use crate::common::message::UserState::*;
-                        match us.state {
-                            InRoom => app.state = RpsState::InRoom,
-                            Played(_) => app.state = RpsState::Played,
-                            Confirmed(_) => app.state = RpsState::Confirmed,
+                        let new_rps_state = match us.state {
+                            InRoom => RpsState::InRoom,
+                            Played(_) => RpsState::Played,
+                            Confirmed(_) => RpsState::Confirmed,
                         };
+                        if app.state != new_rps_state {
+                            app.user_tried_to_change_state_already = false;
+                            app.state = new_rps_state;
+                        }
 
                         app.room = Some(new_state);
                     }

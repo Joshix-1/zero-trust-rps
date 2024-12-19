@@ -56,6 +56,11 @@ pub fn render(app: &mut App, frame: &mut Frame) {
                     RpsState::Confirmed => "continue.",
                 }),
                 Span::raw(format!("  {}", app.user)),
+                Span::raw(if app.user_tried_to_change_state_already {
+                    "  loading"
+                } else {
+                    ""
+                }),
             ],
             Style::default(),
         ),
@@ -75,7 +80,13 @@ pub fn render(app: &mut App, frame: &mut Frame) {
     }
     .style(match app.input_mode {
         InputMode::Normal => Style::default(),
-        InputMode::Editing => Style::default().fg(Color::Yellow),
+        InputMode::Editing => {
+            if app.user_tried_to_change_state_already {
+                Style::default().fg(Color::LightYellow)
+            } else {
+                Style::default().fg(Color::Yellow)
+            }
+        }
     })
     .scroll((0, scroll as u16))
     .block(Block::default().borders(Borders::ALL).title("Input"));

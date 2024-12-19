@@ -33,6 +33,11 @@ pub async fn handle_key_events(key_event: KeyEvent, app: &mut App) -> DynResult<
         }
         InputMode::Editing => match key_event.code {
             KeyCode::Enter => {
+                if app.user_tried_to_change_state_already {
+                    return Ok(());
+                }
+                app.user_tried_to_change_state_already = true;
+
                 // TODO: ONLY ALLOW ACTION IF SERVER WILL ALLOW IT
                 use super::app::RpsState::*;
                 match app.state {

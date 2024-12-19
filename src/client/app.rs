@@ -42,6 +42,7 @@ pub struct App {
     pub input: Input,
     pub input_mode: InputMode,
     pub hide_inputs: bool,
+    pub user_tried_to_change_state_already: bool,
 
     pub state: RpsState,
 
@@ -75,6 +76,7 @@ impl App {
             expected_pong: None,
             timeout: opts.get_timeout(),
             cache: HashMap::new(),
+            user_tried_to_change_state_already: false,
         }
     }
 
