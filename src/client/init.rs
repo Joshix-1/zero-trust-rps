@@ -12,14 +12,15 @@ use crate::common::{
     tls_debug::get_public_key,
 };
 
+use super::ClientOptions;
+
 async fn create_connection(
-    domain: &str,
-    addr: SocketAddr,
+    options: &ClientOptions,
 ) -> DynResult<(Connection, impl Writer, impl Reader)> {
     if let Err(err) = default_provider().install_default() {
         Err(format!("Failed to set default provider: {err:?}"))?
     }
-    let client_config = if domain == LOCALHOST {
+    let client_config = if options.domain == LOCALHOST {
         let mut certs = RootCertStore::empty();
         certs.add(get_public_key())?;
         ClientConfig::with_root_certificates(Arc::new(certs))?
@@ -27,30 +28,41 @@ async fn create_connection(
         ClientConfig::with_platform_verifier()
     };
 
-    let endpoint = Endpoint::client(SocketAddr::new(
-        if addr.is_ipv4() {
-            ZERO_ADDR4
-        } else {
-            ZERO_ADDR6
-        },
-        0,
-    ))?;
-    let connecting = endpoint.connect_with(client_config, addr, domain)?;
+    let mut error: Option<Box<dyn std::error::Error>> = None;
 
-    let connection = connecting.await?;
+    for ip in options.resolve_to_ips().await? {
+        let endpoint = Endpoint::client(SocketAddr::new(
+            if ip.is_ipv4() { ZERO_ADDR4 } else { ZERO_ADDR6 },
+            0,
+        ))?;
+        let connecting = endpoint.connect_with(
+            client_config.clone(),
+            SocketAddr::new(ip, options.port),
+            options.domain.as_str(),
+        )?;
 
-    let (writer, reader) = connection.accept_bi().await?;
+        match connecting.await {
+            Ok(connection) => {
+                let (writer, reader) = connection.accept_bi().await?;
 
-    Ok((connection, writer, QuicReader::from(reader)))
+                return Ok((connection, writer, QuicReader::from(reader)));
+            }
+            Err(err) => error = Some(err.into()),
+        }
+    }
+    if let Some(err) = error {
+        Err(err)
+    } else {
+        Err(format!("Could not connect to {}:{}", options.domain, options.port).into())
+    }
 }
 
 pub async fn initialize_connection(
-    domain: &str,
-    addr: SocketAddr,
+    options: &ClientOptions,
 ) -> DynResult<(Connection, impl Writer, impl Reader)> {
-    eprintln!("Connecting to {addr}");
+    eprintln!("Connecting to {}:{}", options.domain, options.port);
 
-    let (connection, mut writer, mut reader) = create_connection(domain, addr).await?;
+    let (connection, mut writer, mut reader) = create_connection(options).await?;
 
     let (server_version, hash) = match reader.get_next_message::<ServerMessage>().await? {
         Some(ServerMessage::Hello(vprot, vcrate, hash)) => {
@@ -73,7 +85,10 @@ pub async fn initialize_connection(
 
     match reader.get_next_message::<ServerMessage>().await? {
         Some(ServerMessage::Pong { c }) if c == random_num => {
-            eprintln!("Connected to Server ({server_version}, {hash})");
+            eprintln!(
+                "Connected to Server at {:?} ({server_version}, {hash})",
+                connection.remote_address()
+            );
             Ok((connection, writer, reader))
         }
         Some(other) => Err(format!("Got unexpected second message: {other:?}"))?,
