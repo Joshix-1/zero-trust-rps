@@ -25,6 +25,11 @@ async fn create_connection(
         let mut certs = RootCertStore::empty();
         certs.add(get_public_key())?;
         ClientConfig::with_root_certificates(Arc::new(certs))?
+    } else if cfg!(target_os = "android") {
+        // Do not use platform verifier as that requires java
+        let mut certs = RootCertStore::empty();
+        certs.add_parsable_certificates(rustls_native_certs::load_native_certs()?.into_iter());
+        ClientConfig::with_root_certificates(Arc::new(certs))?
     } else {
         ClientConfig::with_platform_verifier()
     };
