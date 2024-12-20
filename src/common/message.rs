@@ -19,6 +19,14 @@ pub enum Hash {
     B3sum(B3Hash),
 }
 
+impl Hash {
+    pub fn get_algorithm(&self) -> &'static str {
+        match self {
+            Hash::B3sum(_) => "blake3",
+        }
+    }
+}
+
 impl AsRef<str> for Hash {
     fn as_ref(&self) -> &str {
         match self {

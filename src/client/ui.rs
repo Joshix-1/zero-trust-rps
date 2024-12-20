@@ -2,7 +2,7 @@ use ratatui::{
     layout::{Constraint, Direction, Layout},
     style::{Color, Modifier, Style},
     text::{Line, Span, Text},
-    widgets::{Block, Borders, List, ListItem, Paragraph},
+    widgets::{Block, Borders, Paragraph, Row, Table},
     Frame,
 };
 
@@ -108,26 +108,40 @@ pub fn render(app: &mut App, frame: &mut Frame) {
         }
     }
 
-    let users: Vec<ListItem> = app
+    let users: Vec<Row> = app
         .room
         .as_ref()
         .iter()
         .flat_map(|room| room.users.iter().map(|u| (u, room.round.as_ref())))
         .map(|(u, round)| {
-            let mut text = if u.id == app.user {
-                format!("{}: {:?} (You)", u.id, u.state)
-            } else {
-                format!("{}: {:?}", u.id, u.state)
+            let is_you = u.id == app.user;
+            let is_active = round.is_some_and(|round| round.users.contains(&u.id));
+            let flags = match (is_you, is_active) {
+                (true, true) => "ya",
+                (true, false) => "y ",
+                (false, true) => " a",
+                (false, false) => "  ",
             };
-            if let Some(round) = round {
-                if round.users.contains(&u.id) {
-                    text = format!("{text} (a)");
-                }
-            }
-            let content = vec![Line::from(Span::raw(text))];
-            ListItem::new(content)
+            use crate::common::message::UserState::*;
+            let state = match u.state {
+                InRoom => format!("{InRoom:?}"),
+                Played(hash) => format!("⁇ {} ({})", hash.as_ref(), hash.get_algorithm()),
+                Confirmed(confirmed) => format!(
+                    "{:?} {} ({})",
+                    confirmed.get_data(),
+                    confirmed.get_hash(),
+                    confirmed.as_hash().get_algorithm(),
+                ),
+            };
+            Row::new([format!("{}", u.id), state, flags.into()])
         })
         .collect();
-    let messages = List::new(users).block(Block::default().borders(Borders::ALL).title("Users"));
+    let table_constraints = [
+        Constraint::Fill(1),
+        Constraint::Fill(3),
+        Constraint::Length(2),
+    ];
+    let messages = Table::new(users, table_constraints)
+        .block(Block::default().borders(Borders::ALL).title("Users)"));
     frame.render_widget(messages, chunks[2]);
 }
