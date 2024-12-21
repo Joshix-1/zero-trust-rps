@@ -11,7 +11,7 @@ use uuid::Uuid;
 
 use crate::common::{
     blake3::B3Key,
-    message::{ClientMessage, FixedStr20, RoomState, UserState},
+    message::{ClientMessage, RoomState, RpsData, UserState},
     result::DynResult,
     utils::get_random_bytes,
 };
@@ -38,10 +38,13 @@ pub struct App {
     pub hide_inputs: bool,
     pub user_tried_to_change_state_already: bool,
 
+    pub submit_error: Option<String>,
+    pub pop_up: Option<Rect>,
+
     pub state: RpsState,
 
     pub secret: B3Key,
-    pub curr_play: FixedStr20,
+    pub curr_play: RpsData,
     pub room: Option<RoomState>,
     pub cache: HashMap<Uuid, UserState>,
 
@@ -63,7 +66,7 @@ impl App {
             input: Input::default(),
             state: RpsState::BeforeRoom,
             secret: get_random_bytes(),
-            curr_play: FixedStr20::new([0; 20]).unwrap(),
+            curr_play: RpsData::new([0; 20]).unwrap(),
             room: None,
             cmesg_send,
             hide_inputs: opts.hide_inputs,
@@ -73,6 +76,8 @@ impl App {
             cache: HashMap::new(),
             user_tried_to_change_state_already: false,
             confirm_button: None,
+            submit_error: None,
+            pop_up: None,
         }
     }
 
@@ -112,6 +117,23 @@ impl App {
             RpsState::InRoom => true,
             RpsState::Played => false,
             RpsState::Confirmed => false,
+        }
+    }
+
+    pub fn close_err_pop_up(&mut self) {
+        self.pop_up = None;
+        self.submit_error = None;
+    }
+
+    pub fn input_max_length(&self) -> u16 {
+        const MAX_U64_LEN: u16 = u64::MAX.ilog10() as u16 + 1;
+        const MAX_DATA_LEN: u16 = RpsData::LEN as u16;
+
+        match self.state {
+            RpsState::BeforeRoom => MAX_U64_LEN,
+            RpsState::InRoom => MAX_DATA_LEN,
+            RpsState::Played => 0,
+            RpsState::Confirmed => 0,
         }
     }
 }

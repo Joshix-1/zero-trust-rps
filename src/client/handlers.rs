@@ -1,6 +1,6 @@
 use crate::common::{
-    blake3::Blake3Hash,
-    message::{ClientMessage, FixedStr20, Hash, HashWithData, Round},
+    blake3::Blake3Hash as _,
+    message::{ClientMessage, Hash, HashWithData, Round, RpsData},
     result::DynResult,
     utils::{get_random_bytes, hash_users},
 };
@@ -15,7 +15,11 @@ pub async fn handle_key_events(key_event: KeyEvent, app: &mut App) -> DynResult<
         KeyCode::Enter => handle_confirm_action(app).await?,
         // Exit application on Esc
         KeyCode::Esc => {
-            app.quit();
+            if app.pop_up.is_some() {
+                app.close_err_pop_up();
+            } else {
+                app.quit();
+            }
         }
         // Exit application on `Ctrl-C`
         KeyCode::Char('c') | KeyCode::Char('C') if key_event.modifiers == KeyModifiers::CONTROL => {
@@ -23,7 +27,12 @@ pub async fn handle_key_events(key_event: KeyEvent, app: &mut App) -> DynResult<
         }
         _ => {
             if app.text_input_allowed() {
-                app.input.handle_event(&CrosstermEvent::Key(key_event));
+                if let Some(state) = app.input.handle_event(&CrosstermEvent::Key(key_event)) {
+                    // dismiss err if value changed
+                    if state.value {
+                        app.close_err_pop_up();
+                    }
+                }
             }
         }
     };
@@ -35,19 +44,23 @@ pub async fn handle_confirm_action(app: &mut App) -> DynResult<()> {
     if app.user_tried_to_change_state_already {
         return Ok(());
     }
-    app.user_tried_to_change_state_already = true;
+
+    app.submit_error = None;
 
     // TODO: ONLY ALLOW ACTION IF SERVER WILL ALLOW IT
     use super::app::RpsState::*;
     match app.state {
-        BeforeRoom => {
-            app.request(ClientMessage::Join {
-                room_id: app.input.value().parse().unwrap_or(0),
-                user: app.user,
-            })
-            .await?;
-            app.input.reset();
-        }
+        BeforeRoom => match app.input.value().parse() {
+            Ok(room_id) => {
+                app.request(ClientMessage::Join {
+                    user: app.user,
+                    room_id,
+                })
+                .await?;
+                app.input.reset();
+            }
+            Err(err) => app.submit_error = Some(err.to_string()),
+        },
         InRoom => {
             app.secret = get_random_bytes();
 
@@ -59,14 +72,14 @@ pub async fn handle_confirm_action(app: &mut App) -> DynResult<()> {
                     arr[i] = *b;
                 }
             }
-            app.curr_play = match FixedStr20::new(arr) {
+            app.curr_play = match RpsData::new(arr) {
                 Ok(string) => string,
                 Err(err) => {
                     #[expect(clippy::needless_range_loop)]
                     for i in err.valid_up_to()..20 {
                         arr[i] = 0;
                     }
-                    FixedStr20::new(arr)?
+                    RpsData::new(arr)?
                 }
             };
 
@@ -121,5 +134,10 @@ pub async fn handle_confirm_action(app: &mut App) -> DynResult<()> {
             .await?
         }
     };
+
+    if app.submit_error.is_none() {
+        app.user_tried_to_change_state_already = true;
+    }
+
     Ok(())
 }

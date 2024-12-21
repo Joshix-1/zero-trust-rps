@@ -103,6 +103,11 @@ async fn run_main_loop<B: Backend>(app: &mut App, tui: &mut Tui<B>) -> DynResult
                         handle_confirm_action(app).await?;
                     }
                 }
+                if let Some(pop_up) = app.pop_up {
+                    if !pop_up.contains(Position::new(c, r)) {
+                        app.close_err_pop_up();
+                    }
+                }
             }
             Event::Mouse(_) => {}
             Event::Resize(_, _) => {}

@@ -2,9 +2,11 @@ use ratatui::{
     layout::{Constraint, Direction, Layout},
     style::{Color, Modifier, Style},
     text::{Line, Span, Text},
-    widgets::{Block, Borders, Padding, Paragraph, Row, Table},
+    widgets::{Block, Borders, Clear, Padding, Paragraph, Row, Table, Wrap},
     Frame,
 };
+
+use crate::common::hex::{parse_ascii_hex_digit, HEX_DIGITS};
 
 use super::app::{App, RpsState};
 
@@ -72,23 +74,45 @@ pub fn render(app: &mut App, frame: &mut Frame) {
 
         let scroll = app.input.visual_scroll(width as usize);
 
-        let input = if app.hide_inputs {
-            Paragraph::new(app.input.value().chars().map(|_| '*').collect::<String>())
-        } else {
-            Paragraph::new(app.input.value())
-        }
-        .style(if app.user_tried_to_change_state_already {
-            Style::default()
-        } else {
-            Style::default().fg(ACTIVE_COLOUR)
-        })
-        .scroll((0, scroll as u16))
-        .block(
-            Block::default()
-                .borders(Borders::ALL)
-                .title("Input")
-                .padding(Padding::left(1)),
-        );
+        let spans = {
+            let app = &app;
+            let mut bytes = 0;
+            app.input.value().chars().map(move |ch| {
+                bytes += ch.len_utf8();
+                let colour = if bytes > usize::from(app.input_max_length())
+                    || app.state == RpsState::BeforeRoom && !ch.is_ascii_digit()
+                {
+                    Some(Color::Red)
+                } else {
+                    None
+                };
+                let span = if app.hide_inputs {
+                    Span::raw("*")
+                } else if ch.is_ascii_hexdigit() {
+                    Span::raw(HEX_DIGITS[parse_ascii_hex_digit(ch).expect("is_digit") as usize])
+                } else {
+                    Span::raw(ch.to_string())
+                };
+                if let Some(colour) = colour {
+                    span.style(Style::default().fg(colour))
+                } else {
+                    span
+                }
+            })
+        };
+        let input = Paragraph::new(Text::from(Line::from_iter(spans)))
+            .style(if app.user_tried_to_change_state_already {
+                Style::default()
+            } else {
+                Style::default().fg(ACTIVE_COLOUR)
+            })
+            .scroll((0, scroll as u16))
+            .block(
+                Block::default()
+                    .borders(Borders::ALL)
+                    .title("Input")
+                    .padding(Padding::left(1)),
+            );
 
         frame.render_widget(input, chunks[1]);
 
@@ -166,5 +190,23 @@ pub fn render(app: &mut App, frame: &mut Frame) {
     ];
     let messages = Table::new(users, table_constraints)
         .block(Block::default().borders(Borders::ALL).title("Users"));
+
     frame.render_widget(messages, chunks[2]);
+
+    if let Some(error) = app.submit_error.as_ref() {
+        let area = chunks[2];
+        frame.render_widget(Clear, area);
+        let block = Block::new()
+            .title("Error")
+            .borders(Borders::ALL)
+            .border_style(Style::default().fg(Color::Red));
+        let widget = Paragraph::new(error.as_str())
+            .wrap(Wrap { trim: true })
+            .centered()
+            .block(block);
+        frame.render_widget(widget, area);
+        app.pop_up = Some(area);
+    } else {
+        app.pop_up = None;
+    }
 }

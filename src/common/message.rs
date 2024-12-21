@@ -1,5 +1,5 @@
 use serde::{Deserialize, Serialize};
-pub use string::FixedStr20;
+pub use string::FixedStr20 as RpsData;
 use uuid::Uuid;
 
 use super::{
@@ -40,9 +40,13 @@ mod string {
     use fixed_len_str::fixed_len_str;
 
     fixed_len_str!(20);
+
+    impl FixedStr20 {
+        pub const LEN: usize = 20;
+    }
 }
 
-impl Blake3Hash for FixedStr20 {
+impl Blake3Hash for RpsData {
     fn hash_keyed(&self, key: &B3Key, round: &Round) -> B3Hash {
         blake3::Hasher::new_keyed(key)
             .update(&round.round_id.into_original_bytes())
@@ -55,7 +59,7 @@ impl Blake3Hash for FixedStr20 {
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HashWithData {
     B3sum {
-        data: FixedStr20,
+        data: RpsData,
         hash: B3Hash,
         key: B3Key,
     },
