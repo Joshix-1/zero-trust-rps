@@ -2,7 +2,7 @@ use ratatui::{
     layout::{Constraint, Direction, Layout},
     style::{Color, Modifier, Style},
     text::{Line, Span, Text},
-    widgets::{Block, Borders, Paragraph, Row, Table},
+    widgets::{Block, Borders, Padding, Paragraph, Row, Table},
     Frame,
 };
 
@@ -23,7 +23,7 @@ pub fn render(app: &mut App, frame: &mut Frame) {
         .margin(1)
         .constraints(
             [
-                Constraint::Length(1),
+                Constraint::Length(2),
                 Constraint::Length(3),
                 Constraint::Min(1),
             ]
@@ -31,11 +31,12 @@ pub fn render(app: &mut App, frame: &mut Frame) {
         )
         .split(frame.area());
 
+    let bold = Style::default().add_modifier(Modifier::BOLD);
     let msg = vec![
         Span::raw("Press "),
-        Span::styled("Esc", Style::default().add_modifier(Modifier::BOLD)),
+        Span::styled("Esc", bold),
         Span::raw(" to exit, "),
-        Span::styled("Enter", Style::default().add_modifier(Modifier::BOLD)),
+        Span::styled("Enter", bold),
         Span::raw(" to "),
         Span::raw(match app.state {
             RpsState::BeforeRoom => "join a room with that id (u64).",
@@ -43,15 +44,25 @@ pub fn render(app: &mut App, frame: &mut Frame) {
             RpsState::Played => "send confirm.",
             RpsState::Confirmed => "continue.",
         }),
-        Span::raw(format!("  {}", app.user)),
         Span::raw(if app.user_tried_to_change_state_already {
             "  loading"
         } else {
             ""
         }),
     ];
-    let style = Style::default();
-    let text = Text::from(Line::from(msg)).style(style);
+    let mut text = Text::from(Line::from(msg));
+    text.push_line(Line::from(vec![
+        Span::raw("Room: "),
+        Span::styled(
+            app.room
+                .as_ref()
+                .map(|room| format!("{:05}", room.id))
+                .unwrap_or_else(|| "?????".to_string()),
+            bold,
+        ),
+        Span::raw(" User: "),
+        Span::styled(app.user.to_string(), bold),
+    ]));
     let help_message = Paragraph::new(text);
     frame.render_widget(help_message, chunks[0]);
 
@@ -72,14 +83,19 @@ pub fn render(app: &mut App, frame: &mut Frame) {
             Style::default().fg(ACTIVE_COLOUR)
         })
         .scroll((0, scroll as u16))
-        .block(Block::default().borders(Borders::ALL).title("Input"));
+        .block(
+            Block::default()
+                .borders(Borders::ALL)
+                .title("Input")
+                .padding(Padding::left(1)),
+        );
 
         frame.render_widget(input, chunks[1]);
 
         // Make the cursor visible and ask tui-rs to put it at the specified coordinates after rendering
         frame.set_cursor_position((
             // Put cursor past the end of the input text
-            chunks[1].x + ((app.input.visual_cursor()).max(scroll) - scroll) as u16 + 1,
+            chunks[1].x + ((app.input.visual_cursor()).max(scroll) - scroll) as u16 + 1 + 1,
             // Move one line down, from the border to the input line
             chunks[1].y + 1,
         ));
@@ -104,12 +120,7 @@ pub fn render(app: &mut App, frame: &mut Frame) {
         .map(|(u, round)| {
             let is_you = u.id == app.user;
             let is_active = round.is_some_and(|round| round.users.contains(&u.id));
-            let flags = match (is_you, is_active) {
-                (true, true) => "ya",
-                (true, false) => "y ",
-                (false, true) => " a",
-                (false, false) => "  ",
-            };
+            let flags = if is_you { "◂" } else { " " };
             use crate::common::message::UserState::*;
             let state = match u.state {
                 InRoom => Text::raw(format!("{InRoom:?}")),
@@ -134,13 +145,24 @@ pub fn render(app: &mut App, frame: &mut Frame) {
                     text
                 }
             };
-            Row::new([Text::raw(format!("{}", u.id)), state, Text::raw(flags)])
+            Row::new([
+                Text::styled(
+                    format!(" {}", u.id),
+                    Style::default().add_modifier(if is_active {
+                        Modifier::BOLD
+                    } else {
+                        Modifier::empty()
+                    }),
+                ),
+                state,
+                Text::raw(flags),
+            ])
         })
         .collect();
     let table_constraints = [
         Constraint::Fill(1),
         Constraint::Fill(3),
-        Constraint::Length(2),
+        Constraint::Length(1),
     ];
     let messages = Table::new(users, table_constraints)
         .block(Block::default().borders(Borders::ALL).title("Users"));
