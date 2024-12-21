@@ -8,13 +8,14 @@ use async_std::task::spawn;
 use crossterm::event::{KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use futures::pin_mut;
 use quinn::VarInt;
+use ratatui::layout::Position;
 use ratatui::prelude::{Backend, CrosstermBackend};
 use ratatui::Terminal;
 
 use super::app::App;
 use super::connection::{read_server_messages, send_messages};
 use super::event::{Event, EventHandler};
-use super::handlers::handle_key_events;
+use super::handlers::{handle_confirm_action, handle_key_events};
 use super::tui::Tui;
 use crate::client::app::RpsState;
 use crate::common::result::DynResult;
@@ -93,11 +94,15 @@ async fn run_main_loop<B: Backend>(app: &mut App, tui: &mut Tui<B>) -> DynResult
             Event::Key(key_event) => handle_key_events(key_event, app).await?,
             Event::Mouse(MouseEvent {
                 kind: MouseEventKind::Up(MouseButton::Left),
-                column: _,
-                row: _,
+                column: c,
+                row: r,
                 modifiers: KeyModifiers::NONE,
             }) => {
-                // TODO: handle click
+                if let Some(button) = app.confirm_button {
+                    if button.contains(Position::new(c, r)) {
+                        handle_confirm_action(app).await?;
+                    }
+                }
             }
             Event::Mouse(_) => {}
             Event::Resize(_, _) => {}

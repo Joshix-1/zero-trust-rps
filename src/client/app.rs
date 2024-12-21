@@ -5,6 +5,7 @@ use std::{
 };
 
 use async_std::channel::{SendError, Sender};
+use ratatui::layout::Rect;
 use tui_input::Input;
 use uuid::Uuid;
 
@@ -48,6 +49,8 @@ pub struct App {
     pub expected_pong: Option<u8>,
     pub timeout: Option<NonZeroU64>,
 
+    pub confirm_button: Option<Rect>,
+
     cmesg_send: Sender<ClientMessage>,
 }
 
@@ -69,6 +72,7 @@ impl App {
             timeout: opts.get_timeout(),
             cache: HashMap::new(),
             user_tried_to_change_state_already: false,
+            confirm_button: None,
         }
     }
 

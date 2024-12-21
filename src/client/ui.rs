@@ -82,11 +82,11 @@ pub fn render(app: &mut App, frame: &mut Frame) {
             chunks[1].x + ((app.input.visual_cursor()).max(scroll) - scroll) as u16 + 1,
             // Move one line down, from the border to the input line
             chunks[1].y + 1,
-        ))
+        ));
+        app.confirm_button = None; // TODO: maybe button to right of text input??
     } else {
+        app.confirm_button = Some(chunks[1].clone());
         let style = Style::default().fg(ACTIVE_COLOUR);
-        // TODO: make Confirm button pressable
-        // let rect = chunks[1].clone();
         frame.render_widget(
             Paragraph::new("Confirm")
                 .centered()
