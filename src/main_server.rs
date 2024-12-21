@@ -8,5 +8,5 @@ pub mod server;
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let options = ServerOptions::parse();
 
-    server_main(&options).await
+    server_main(module_path!(), &options).await
 }

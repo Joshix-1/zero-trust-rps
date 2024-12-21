@@ -6,6 +6,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::common::ip_display::IpDisplay;
+use crate::common::logging::configure_logging;
 use crate::common::quic::reader::QuicReader;
 use crate::common::result::DynResult;
 
@@ -14,7 +15,9 @@ use super::process::process;
 use super::types::{Connections, Rooms};
 use super::utils::send_room_update;
 
-pub async fn main(options: &ServerOptions) -> DynResult<()> {
+pub async fn main(module: &'static str, options: &ServerOptions) -> DynResult<()> {
+    configure_logging(module)?;
+
     let streams = Arc::new(Mutex::new(HashMap::new()));
     let rooms = Arc::new(Mutex::new(HashMap::new()));
 
@@ -22,7 +25,7 @@ pub async fn main(options: &ServerOptions) -> DynResult<()> {
         .await?
         .into_iter()
         .map(|endpoint| {
-            eprintln!(
+            log::info!(
                 "Accepting connections on {} ({})",
                 endpoint
                     .local_addr()
@@ -70,7 +73,7 @@ async fn handle_endpoint(
                                     Err(err) => {
                                         connection
                                             .close(VarInt::from_u32(0), format!("{err}").as_ref());
-                                        eprintln!("Disconnected `{peer}`: {err}")
+                                        log::warn!("Disconnected `{peer}`: {err}")
                                     }
                                 };
                                 // CLEAN UP
@@ -89,34 +92,34 @@ async fn handle_endpoint(
                                     for key in empty_keys {
                                         guard.remove(&key);
                                     }
-                                    eprintln!("ROOMS: {:?}", *guard);
+                                    log::debug!("ROOMS: {:?}", *guard);
                                 };
                                 {
                                     let mut guard = streams.lock().await;
                                     (*guard).remove(&peer);
-                                    eprintln!("STREAMS: {:?}", guard.keys());
+                                    log::debug!("STREAMS: {:?}", guard.keys());
                                 };
                                 for room in updated_rooms {
                                     if let Err(err) = send_room_update(room, &rooms, &streams).await
                                     {
-                                        eprintln!("Failed to send room update: {err:?}");
+                                        log::warn!("Failed to send room update: {err:?}");
                                     }
                                 }
                             })
                         }
                         Err(err) => {
-                            eprintln!("Failed to accept bi: {err:?}");
+                            log::trace!("Failed to accept bi: {err:?}");
                             continue;
                         }
                     },
                     Err(err) => {
-                        eprintln!("Failed to await connecting: {err:?}");
+                        log::trace!("Failed to await connecting: {err:?}");
                         continue;
                     }
                 }
             }
             Err(err) => {
-                eprintln!("Failed to get stream: {err}");
+                log::trace!("Failed to get stream: {err}");
                 continue;
             }
         };

@@ -1,5 +1,5 @@
 use std::collections::HashSet;
-use std::io::Stdout;
+use std::io::{stderr, IsTerminal as _, Stdout};
 use std::pin::pin;
 use std::time::{Duration, Instant};
 
@@ -18,11 +18,18 @@ use super::event::{Event, EventHandler};
 use super::handlers::{handle_confirm_action, handle_key_events};
 use super::tui::Tui;
 use crate::client::app::RpsState;
+use crate::common::logging::configure_logging;
 use crate::common::result::DynResult;
 
 use super::ClientOptions;
 
-pub async fn main(options: &ClientOptions) -> DynResult<()> {
+pub async fn main(module: &'static str, options: &ClientOptions) -> DynResult<()> {
+    if !stderr().is_terminal() {
+        configure_logging(module)?;
+    } else {
+        eprintln!("Redirect stderr to a file to activate logging.");
+    }
+
     let (connection, writer, reader) = super::init::initialize_connection(options).await?;
 
     let (cmsg_send, cmesg_recv) = unbounded();
@@ -69,11 +76,13 @@ pub async fn main(options: &ClientOptions) -> DynResult<()> {
     let _: () = match result {
         Left((res, _)) => res?,
         Right((Left((res, _)), _)) => {
-            eprintln!("Disconnected");
+            println!("Disconnected");
+            log::info!("Disconnected");
             res?
         }
         Right((Right((res, _)), _)) => {
-            eprintln!("Disconnected");
+            println!("Disconnected");
+            log::info!("Disconnected");
             res?
         }
     };
@@ -82,7 +91,7 @@ pub async fn main(options: &ClientOptions) -> DynResult<()> {
 
 #[inline]
 async fn run_main_loop<B: Backend>(app: &mut App, tui: &mut Tui<B>) -> DynResult<()> {
-    // eprintln!("MAIN: {:?}", std::thread::current());
+    log::debug!("run_main_loop on thread {:?}", std::thread::current().id());
 
     // Start the main loop.
     while app.running {

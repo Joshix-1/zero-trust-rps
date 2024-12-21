@@ -37,7 +37,7 @@ pub(crate) async fn process<P: Display + Eq + std::hash::Hash + Clone, Conn: Rea
     streams: Connections<P, W>,
     rooms: Rooms<P>,
 ) -> Result<(), ProcessError> {
-    eprintln!("Accepted from `{peer}`");
+    log::info!("Accepted from `{peer}`");
 
     streams
         .lock()
@@ -55,7 +55,7 @@ pub(crate) async fn process<P: Display + Eq + std::hash::Hash + Clone, Conn: Rea
     let mut room: Option<RoomId> = None;
 
     while let Some(msg) = stream.get_next_message::<ClientMessage>().await? {
-        eprintln!("{peer}: {msg:?}");
+        log::debug!("{peer}: {msg:?}");
         let error = match process_message(msg, &mut user, &mut room, peer, &streams, &rooms).await {
             Ok(()) => None,
             Err(err) => match err {
@@ -72,7 +72,7 @@ pub(crate) async fn process<P: Display + Eq + std::hash::Hash + Clone, Conn: Rea
             },
         };
         if let Some(error) = error {
-            eprintln!("handling message failed: {error}");
+            log::info!("handling message failed: {error}");
             streams
                 .lock()
                 .await
@@ -83,7 +83,7 @@ pub(crate) async fn process<P: Display + Eq + std::hash::Hash + Clone, Conn: Rea
         }
     }
 
-    eprintln!("Connection closed `{peer}`");
+    log::info!("Connection closed `{peer}`");
     Ok(())
 }
 
@@ -153,7 +153,7 @@ async fn process_message<P: Display + Eq + std::hash::Hash + Clone, W: Writer>(
                 state: UserState::InRoom,
             });
             *room = Some(room_id);
-            eprintln!("User {uuid} joined {room_id}");
+            log::info!("User {uuid} joined {room_id}");
             send_room_update(room_id, rooms, streams).await?;
         }
         ClientMessage::Play { value, round } => {

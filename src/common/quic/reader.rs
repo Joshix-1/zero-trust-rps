@@ -30,14 +30,17 @@ impl QuicReader {
         let mut split = bytes.splitn(2, |&b| b == 0);
         let result = match serde_json::from_slice(split.next().expect("should get one")) {
             Err(err) => {
-                eprintln!("Failed to parse {bytes:?}");
+                log::warn!("Failed to parse {bytes:?}");
                 Err(err.into())
             }
             Ok(val) => Ok(val),
         };
         if let Some(next) = split.next() {
-            assert!(self.buffer.is_empty());
-            self.buffer.extend_from_slice(next);
+            if !next.is_empty() {
+                log::info!("Got chunk with zero byte, part 2: {next:?}");
+                assert!(self.buffer.is_empty());
+                self.buffer.extend_from_slice(next);
+            }
         }
         self.buffer.shrink_to(BUFFER_SIZE);
 

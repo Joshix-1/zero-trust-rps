@@ -79,7 +79,8 @@ async fn create_connection(
 pub async fn initialize_connection(
     options: &ClientOptions,
 ) -> DynResult<(Connection, impl Writer, impl Reader)> {
-    eprintln!("Connecting to {}:{}", options.domain, options.port);
+    println!("Connecting to {}:{}", options.domain, options.port);
+    log::info!("Connecting to {}:{}", options.domain, options.port);
 
     let (connection, mut writer, mut reader) = create_connection(options).await?;
 
@@ -104,7 +105,11 @@ pub async fn initialize_connection(
 
     match reader.get_next_message::<ServerMessage>().await? {
         Some(ServerMessage::Pong { c }) if c == random_num => {
-            eprintln!(
+            println!(
+                "Connected to Server at {:?} ({server_version}, {hash})",
+                connection.remote_address()
+            );
+            log::info!(
                 "Connected to Server at {:?} ({server_version}, {hash})",
                 connection.remote_address()
             );

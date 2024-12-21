@@ -68,7 +68,7 @@ impl EventHandler {
                             match evt {
                                 CrosstermEvent::Key(key) => {
                                     if key.kind == crossterm::event::KeyEventKind::Press {
-                                    _sender.send(Event::Key(key)).await.unwrap();
+                                        _sender.send(Event::Key(key)).await.unwrap();
                                     }
                                 },
                                 CrosstermEvent::Mouse(mouse) => {

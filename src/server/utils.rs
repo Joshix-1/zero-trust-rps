@@ -57,7 +57,7 @@ pub async fn send_room_update<P: Display + std::hash::Hash + Clone + Eq, W: Writ
                 continue;
             };
 
-            eprintln!(
+            log::info!(
                 "Calling room_update for {peer} ({}) in room {room_id}",
                 user.id
             );

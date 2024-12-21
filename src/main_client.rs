@@ -8,5 +8,5 @@ mod common;
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let options = ClientOptions::parse();
 
-    client_main(&options).await
+    client_main(module_path!(), &options).await
 }

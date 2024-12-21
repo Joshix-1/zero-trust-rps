@@ -24,8 +24,12 @@ pub async fn read_server_messages<Conn: Reader + Send>(
 ) -> Result<(), ReadMessagesError> {
     use crate::client::event::ServerEvent;
     use crate::common::message::ServerMessage::*;
-    // eprintln!("READ: {:?}", std::thread::current());
+    log::debug!(
+        "read_server_messages on thread {:?}",
+        std::thread::current().id()
+    );
     while let Some(msg) = conn.get_next_message::<ServerMessage>().await? {
+        log::debug!("Thread {:?} recieved: {msg:?}", std::thread::current().id());
         match msg {
             Hello(_, _, _) => return Err(ReadMessagesError::UnexpectedServerMessage("hello")),
             // Ping { s } => tcp_sender.send(ClientMessage::Pong { s }).await?,
@@ -50,9 +54,13 @@ pub async fn send_messages<Conn: Writer + Send>(
     mut conn: Conn,
     mut receiver: Receiver<ClientMessage>,
 ) -> Result<(), WriteMessageError> {
-    // eprintln!("SEND: {:?}", std::thread::current());
+    log::debug!("send_messages on thread {:?}", std::thread::current().id());
 
     while let Some(message) = receiver.next().await {
+        log::trace!(
+            "Thread {:?} sending {message:?}",
+            std::thread::current().id()
+        );
         conn.write_message(message).await?;
     }
 

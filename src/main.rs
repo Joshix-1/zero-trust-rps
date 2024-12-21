@@ -28,7 +28,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let cli = Cli::parse();
 
     match &cli.command {
-        Commands::Server(opts) => server::server_main(opts).await,
-        Commands::Client(opts) => client::client_main(opts).await,
+        Commands::Server(opts) => server::server_main(module_path!(), opts).await,
+        Commands::Client(opts) => client::client_main(module_path!(), opts).await,
     }
 }

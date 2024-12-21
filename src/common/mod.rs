@@ -3,6 +3,7 @@ pub mod connection;
 pub mod constants;
 pub mod hex;
 pub mod ip_display;
+pub mod logging;
 pub mod message;
 pub mod quic;
 pub mod result;
