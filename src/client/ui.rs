@@ -85,7 +85,7 @@ pub fn render(app: &mut App, frame: &mut Frame) {
         ));
         app.confirm_button = None; // TODO: maybe button to right of text input??
     } else {
-        app.confirm_button = Some(chunks[1].clone());
+        app.confirm_button = Some(chunks[1]);
         let style = Style::default().fg(ACTIVE_COLOUR);
         frame.render_widget(
             Paragraph::new("Confirm")
@@ -112,16 +112,29 @@ pub fn render(app: &mut App, frame: &mut Frame) {
             };
             use crate::common::message::UserState::*;
             let state = match u.state {
-                InRoom => format!("{InRoom:?}"),
-                Played(hash) => format!("⁇ {} ({})", hash.as_ref(), hash.get_algorithm()),
-                Confirmed(confirmed) => format!(
-                    "{:?} {} ({})",
-                    confirmed.get_data(),
-                    confirmed.get_hash(),
-                    confirmed.as_hash().get_algorithm(),
-                ),
+                InRoom => Text::raw(format!("{InRoom:?}")),
+                Played(hash) => {
+                    let mut text = Text::raw("⁇ ");
+                    hash.get_span_iter().for_each(|s| text.push_span(s));
+                    text.push_span(" (");
+                    text.push_span(hash.get_algorithm());
+                    text.push_span(")");
+                    text
+                }
+                Confirmed(confirmed) => {
+                    let mut text = Text::raw("");
+                    text.push_span(format!("{:?} ", confirmed.get_data()));
+                    confirmed
+                        .as_hash()
+                        .get_span_iter()
+                        .for_each(|s| text.push_span(s));
+                    text.push_span(" (");
+                    text.push_span(confirmed.as_hash().get_algorithm());
+                    text.push_span(")");
+                    text
+                }
             };
-            Row::new([format!("{}", u.id), state, flags.into()])
+            Row::new([Text::raw(format!("{}", u.id)), state, Text::raw(flags)])
         })
         .collect();
     let table_constraints = [

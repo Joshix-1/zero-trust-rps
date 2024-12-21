@@ -5,6 +5,42 @@ use std::{
 
 use serde::{de::Visitor, Deserialize, Serialize};
 
+#[expect(clippy::char_lit_as_u8)]
+pub const fn parse_ascii_hex_digit(ch: char) -> Option<u8> {
+    match ch {
+        i if i.is_ascii_digit() => Some(i as u8 - ('0' as u8)),
+        i if i.is_ascii_hexdigit() => Some(10 + i.to_ascii_lowercase() as u8 - ('a' as u8)),
+        _ => None,
+    }
+}
+mod test0 {
+    use super::parse_ascii_hex_digit;
+    const _: () = assert!(parse_ascii_hex_digit('g').is_none());
+    const _: () = assert!(parse_ascii_hex_digit('ß').is_none());
+    const _: () = assert!(matches!(parse_ascii_hex_digit('0'), Some(0)));
+    const _: () = assert!(matches!(parse_ascii_hex_digit('1'), Some(1)));
+    const _: () = assert!(matches!(parse_ascii_hex_digit('2'), Some(2)));
+    const _: () = assert!(matches!(parse_ascii_hex_digit('3'), Some(3)));
+    const _: () = assert!(matches!(parse_ascii_hex_digit('4'), Some(4)));
+    const _: () = assert!(matches!(parse_ascii_hex_digit('5'), Some(5)));
+    const _: () = assert!(matches!(parse_ascii_hex_digit('6'), Some(6)));
+    const _: () = assert!(matches!(parse_ascii_hex_digit('7'), Some(7)));
+    const _: () = assert!(matches!(parse_ascii_hex_digit('8'), Some(8)));
+    const _: () = assert!(matches!(parse_ascii_hex_digit('9'), Some(9)));
+    const _: () = assert!(matches!(parse_ascii_hex_digit('A'), Some(10)));
+    const _: () = assert!(matches!(parse_ascii_hex_digit('B'), Some(11)));
+    const _: () = assert!(matches!(parse_ascii_hex_digit('C'), Some(12)));
+    const _: () = assert!(matches!(parse_ascii_hex_digit('D'), Some(13)));
+    const _: () = assert!(matches!(parse_ascii_hex_digit('E'), Some(14)));
+    const _: () = assert!(matches!(parse_ascii_hex_digit('F'), Some(15)));
+    const _: () = assert!(matches!(parse_ascii_hex_digit('a'), Some(10)));
+    const _: () = assert!(matches!(parse_ascii_hex_digit('b'), Some(11)));
+    const _: () = assert!(matches!(parse_ascii_hex_digit('c'), Some(12)));
+    const _: () = assert!(matches!(parse_ascii_hex_digit('d'), Some(13)));
+    const _: () = assert!(matches!(parse_ascii_hex_digit('e'), Some(14)));
+    const _: () = assert!(matches!(parse_ascii_hex_digit('f'), Some(15)));
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct OwnedHexStr<const LEN: usize, const HLEN: usize> {
     hex_str: [u8; HLEN],
@@ -98,6 +134,11 @@ impl<const LEN: usize, const HLEN: usize> OwnedHexStr<LEN, HLEN> {
             }
         }
         unsafe { str::from_utf8_unchecked(&self.hex_str) }
+    }
+
+    #[expect(clippy::needless_lifetimes)]
+    pub fn chars<'a>(&'a self) -> impl DoubleEndedIterator<Item = char> + 'a {
+        self.as_str().chars()
     }
 }
 
