@@ -1,8 +1,11 @@
-use crate::common::{
-    blake3::Blake3Hash as _,
-    message::{ClientMessage, Hash, HashWithData, Round, RpsData},
-    result::DynResult,
-    utils::{get_random_bytes, hash_users},
+use crate::{
+    client::ui::MIN_ROOM_CODE_LEN,
+    common::{
+        blake3::Blake3Hash as _,
+        message::{ClientMessage, Hash, HashWithData, Round, RpsData},
+        result::DynResult,
+        utils::{get_random_bytes, hash_users},
+    },
 };
 
 use super::app::App;
@@ -50,17 +53,25 @@ pub async fn handle_confirm_action(app: &mut App) -> DynResult<()> {
     // TODO: ONLY ALLOW ACTION IF SERVER WILL ALLOW IT
     use super::app::RpsState::*;
     match app.state {
-        BeforeRoom => match app.input.value().parse() {
-            Ok(room_id) => {
-                app.request(ClientMessage::Join {
-                    user: app.user,
-                    room_id,
-                })
-                .await?;
-                app.input.reset();
+        BeforeRoom => {
+            if app.input.value().len() < MIN_ROOM_CODE_LEN {
+                app.submit_error = Some(format!(
+                    "The provided room code is too short, has to be at least {MIN_ROOM_CODE_LEN} long."
+                ))
+            } else {
+                match app.input.value().parse() {
+                    Ok(room_id) => {
+                        app.request(ClientMessage::Join {
+                            user: app.user,
+                            room_id,
+                        })
+                        .await?;
+                        app.input.reset();
+                    }
+                    Err(err) => app.submit_error = Some(err.to_string()),
+                }
             }
-            Err(err) => app.submit_error = Some(err.to_string()),
-        },
+        }
         InRoom => {
             app.secret = get_random_bytes();
 

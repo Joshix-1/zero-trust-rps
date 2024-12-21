@@ -10,6 +10,8 @@ use crate::common::hex::{parse_ascii_hex_digit, HEX_DIGITS};
 
 use super::app::{App, RpsState};
 
+pub const MIN_ROOM_CODE_LEN: usize = 4;
+
 /// Renders the user interface widgets.
 pub fn render(app: &mut App, frame: &mut Frame) {
     // This is where you add new widgets.
@@ -41,10 +43,10 @@ pub fn render(app: &mut App, frame: &mut Frame) {
         Span::styled("Enter", bold),
         Span::raw(" to "),
         Span::raw(match app.state {
-            RpsState::BeforeRoom => "join a room with that id (u64).",
-            RpsState::InRoom => "play that thing.",
-            RpsState::Played => "send confirm.",
-            RpsState::Confirmed => "continue.",
+            RpsState::BeforeRoom => "join a room with that numeric id.",
+            RpsState::InRoom => "play the typed word.",
+            RpsState::Played => "send confirmation of your play.",
+            RpsState::Confirmed => "continue to room.",
         }),
         Span::raw(if app.user_tried_to_change_state_already {
             "  loading"
@@ -58,8 +60,8 @@ pub fn render(app: &mut App, frame: &mut Frame) {
         Span::styled(
             app.room
                 .as_ref()
-                .map(|room| format!("{:05}", room.id))
-                .unwrap_or_else(|| "?????".to_string()),
+                .map(|room| format!("{:04}", room.id))
+                .unwrap_or_else(|| "?".repeat(MIN_ROOM_CODE_LEN)),
             bold,
         ),
         Span::raw(" User: "),
