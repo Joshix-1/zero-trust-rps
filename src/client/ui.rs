@@ -25,6 +25,7 @@ pub fn render(app: &mut App, frame: &mut Frame) {
     let chunks = Layout::default()
         .direction(Direction::Vertical)
         .margin(1)
+        .vertical_margin(0)
         .constraints(
             [
                 Constraint::Length(2),
