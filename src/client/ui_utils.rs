@@ -5,7 +5,8 @@ use ratatui::{
 
 use crate::common::{hex::parse_ascii_hex_digit, message::Hash};
 
-const FG_COLOURS: [Color; 16] = [
+const COLOUR_COUNT: usize = 15;
+const FG_COLOURS: [Color; COLOUR_COUNT] = [
     Color::Blue,
     Color::Cyan,
     Color::Magenta,
@@ -20,46 +21,27 @@ const FG_COLOURS: [Color; 16] = [
     Color::LightYellow,
     Color::DarkGray,
     Color::Gray,
-    Color::White,
-    Color::Black,
-];
-const BG_COLOURS: [Color; 16] = [
     Color::Reset,
-    Color::Reset,
-    Color::Reset,
-    Color::Reset,
-    Color::Reset,
-    Color::Reset,
-    Color::Reset,
-    Color::Reset,
-    Color::Reset,
-    Color::Reset,
-    Color::Reset,
-    Color::Reset,
-    Color::Reset,
-    Color::Reset,
-    Color::Black,
-    Color::White,
 ];
 
 impl Hash {
     #[expect(clippy::needless_lifetimes)]
     pub fn get_span_iter<'a>(&'a self) -> impl Iterator<Item = Span<'static>> + 'a {
         match self {
-            Hash::B3sum(owned_hex_str) => owned_hex_str
-                .chars()
-                .inspect(|ch| assert!(ch.is_ascii_hexdigit()))
-                .zip(owned_hex_str.chars().rev())
-                .map(|(ch, ch2)| {
-                    let value = parse_ascii_hex_digit(ch2).expect("needs to be ascii_hex_digit");
+            Hash::B3sum(owned_hex_str) => {
+                let last: u8 = *owned_hex_str.into_original_bytes().last().expect("last");
+                owned_hex_str
+                    .chars()
+                    .inspect(|ch| assert!(ch.is_ascii_hexdigit()))
+                    .zip(owned_hex_str.chars().rev())
+                    .map(move |(ch, other)| {
+                        let value =
+                            parse_ascii_hex_digit(other).expect("needs to be ascii_hex_digit");
+                        let index = (value + last) as usize % COLOUR_COUNT;
 
-                    Span::styled(
-                        String::from(ch),
-                        Style::default()
-                            .fg(FG_COLOURS[value as usize])
-                            .bg(BG_COLOURS[value as usize]),
-                    )
-                }),
+                        Span::styled(String::from(ch), Style::default().fg(FG_COLOURS[index]))
+                    })
+            }
         }
     }
 }
