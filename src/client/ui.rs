@@ -128,10 +128,14 @@ pub fn render(app: &mut App, frame: &mut Frame) {
         app.confirm_button = Some(chunks[1]);
         let style = Style::default().fg(ACTIVE_COLOUR);
         frame.render_widget(
-            Paragraph::new("Confirm")
-                .centered()
-                .style(style)
-                .block(Block::default().borders(Borders::ALL).style(style)),
+            Paragraph::new(if app.state == RpsState::Confirmed {
+                "Continue"
+            } else {
+                "Confirm"
+            })
+            .centered()
+            .style(style)
+            .block(Block::default().borders(Borders::ALL).style(style)),
             chunks[1],
         );
     }
