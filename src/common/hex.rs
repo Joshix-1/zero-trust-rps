@@ -5,6 +5,10 @@ use std::{
 
 use serde::{de::Visitor, Deserialize, Serialize};
 
+pub const HEX_DIGITS: [&str; 16] = [
+    "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "a", "b", "c", "d", "e", "f",
+];
+
 #[expect(clippy::char_lit_as_u8)]
 pub const fn parse_ascii_hex_digit(ch: char) -> Option<u8> {
     match ch {
@@ -13,7 +17,7 @@ pub const fn parse_ascii_hex_digit(ch: char) -> Option<u8> {
         _ => None,
     }
 }
-mod test0 {
+mod test_hex_digit_parsing {
     use super::parse_ascii_hex_digit;
     const _: () = assert!(parse_ascii_hex_digit('g').is_none());
     const _: () = assert!(parse_ascii_hex_digit('ß').is_none());
@@ -39,6 +43,30 @@ mod test0 {
     const _: () = assert!(matches!(parse_ascii_hex_digit('d'), Some(13)));
     const _: () = assert!(matches!(parse_ascii_hex_digit('e'), Some(14)));
     const _: () = assert!(matches!(parse_ascii_hex_digit('f'), Some(15)));
+    use super::HEX_DIGITS;
+    #[allow(dead_code)]
+    const fn verify_hex_digits() {
+        let mut i = 0;
+        loop {
+            assert!(HEX_DIGITS[i].len() == 1);
+            let bytes = HEX_DIGITS[i].as_bytes();
+            assert!(bytes.len() == 1);
+            let ch = bytes[0] as char;
+            if let Some(val) = parse_ascii_hex_digit(ch) {
+                assert!(val as usize == i);
+            } else {
+                panic!("could not parse")
+            }
+            assert!(ch.is_ascii_hexdigit());
+            assert!(ch.is_ascii_digit() || ch.is_ascii_lowercase());
+
+            i += 1;
+            if i == HEX_DIGITS.len() {
+                break;
+            }
+        }
+    }
+    const _: () = verify_hex_digits();
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
