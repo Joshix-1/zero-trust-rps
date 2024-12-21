@@ -17,7 +17,6 @@ pub enum Event {
     /// Key press.
     Key(KeyEvent),
     /// Mouse click/scroll.
-    #[expect(unused)]
     Mouse(MouseEvent),
     /// Terminal resize.
     #[expect(unused)]

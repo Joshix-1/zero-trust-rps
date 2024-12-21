@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 
 use async_std::channel::unbounded;
 use async_std::task::spawn;
+use crossterm::event::{KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use futures::pin_mut;
 use quinn::VarInt;
 use ratatui::prelude::{Backend, CrosstermBackend};
@@ -90,6 +91,14 @@ async fn run_main_loop<B: Backend>(app: &mut App, tui: &mut Tui<B>) -> DynResult
         match tui.events.next().await? {
             Event::Tick => app.tick().await?,
             Event::Key(key_event) => handle_key_events(key_event, app).await?,
+            Event::Mouse(MouseEvent {
+                kind: MouseEventKind::Up(MouseButton::Left),
+                column: _,
+                row: _,
+                modifiers: KeyModifiers::NONE,
+            }) => {
+                // TODO: handle click
+            }
             Event::Mouse(_) => {}
             Event::Resize(_, _) => {}
             Event::ServerEvent(evt) => {

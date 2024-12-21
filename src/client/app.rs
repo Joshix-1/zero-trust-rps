@@ -17,12 +17,6 @@ use crate::common::{
 
 use super::ClientOptions;
 
-#[derive(Debug)]
-pub enum InputMode {
-    Normal,
-    Editing,
-}
-
 #[derive(Debug, PartialEq, Eq)]
 pub enum RpsState {
     BeforeRoom,
@@ -40,7 +34,6 @@ pub struct App {
     pub user: Uuid,
 
     pub input: Input,
-    pub input_mode: InputMode,
     pub hide_inputs: bool,
     pub user_tried_to_change_state_already: bool,
 
@@ -65,7 +58,6 @@ impl App {
             running: true,
             user: Uuid::from_bytes(get_random_bytes()),
             input: Input::default(),
-            input_mode: InputMode::Editing,
             state: RpsState::BeforeRoom,
             secret: get_random_bytes(),
             curr_play: FixedStr20::new([0; 20]).unwrap(),
@@ -108,5 +100,14 @@ impl App {
 
     pub async fn request(&self, msg: ClientMessage) -> Result<(), SendError<ClientMessage>> {
         self.cmesg_send.send(msg).await
+    }
+
+    pub const fn text_input_allowed(&self) -> bool {
+        match self.state {
+            RpsState::BeforeRoom => true,
+            RpsState::InRoom => true,
+            RpsState::Played => false,
+            RpsState::Confirmed => false,
+        }
     }
 }
