@@ -21,6 +21,7 @@ pub fn render(app: &mut App, frame: &mut Frame) {
     //
     // Text input example:
     // - https://github.com/sayanarijit/tui-input/blob/main/examples/ratatui-input/src/main.rs
+    let mut cursor_position: Option<(u16, u16)> = None;
 
     let chunks = Layout::default()
         .direction(Direction::Vertical)
@@ -120,8 +121,7 @@ pub fn render(app: &mut App, frame: &mut Frame) {
 
         frame.render_widget(input, chunks[1]);
 
-        // Make the cursor visible and ask tui-rs to put it at the specified coordinates after rendering
-        frame.set_cursor_position((
+        cursor_position = Some((
             // Put cursor past the end of the input text
             chunks[1].x + ((app.input.visual_cursor()).max(scroll) - scroll) as u16 + 1 + 1,
             // Move one line down, from the border to the input line
@@ -230,7 +230,13 @@ pub fn render(app: &mut App, frame: &mut Frame) {
 
         frame.render_widget(widget, area);
         app.pop_up = Some(area);
+        cursor_position = None; // do not show cursor!
     } else {
         app.pop_up = None;
+    }
+
+    if let Some(position) = cursor_position {
+        // Make the cursor visible and ask tui-rs to put it at the specified coordinates after rendering
+        frame.set_cursor_position(position);
     }
 }
