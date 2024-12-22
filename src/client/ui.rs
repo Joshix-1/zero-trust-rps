@@ -202,33 +202,36 @@ pub fn render(app: &mut App, frame: &mut Frame) {
     frame.render_widget(messages, chunks[2]);
 
     if let Some(error) = app.submit_error.as_ref() {
-        let area = Layout::default()
-            .margin(1)
-            .direction(if frame.area().height > frame.area().width {
-                Direction::Vertical
-            } else {
-                Direction::Horizontal
-            })
-            .constraints([
-                Constraint::Fill(1),
-                Constraint::Fill(4),
-                Constraint::Fill(1),
-            ])
-            .split(frame.area())[1];
-
-        frame.render_widget(Clear, area);
         let block = Block::new()
             .title("Error")
             .borders(Borders::ALL)
             .bg(Color::Indexed(232))
             .border_style(Style::default().fg(Color::Red));
 
-        let widget = Paragraph::new(error.as_str())
+        let paragraph = Paragraph::new(error.as_str())
             .wrap(Wrap { trim: true })
             .centered()
             .block(block);
 
-        frame.render_widget(widget, area);
+        // TODO: fix sometimes not all text gets displayed!
+        let width =  // +2 to account for border of block
+            frame.area().width.min((2 + error.as_str().len()).try_into().unwrap_or(u16::MAX));
+        let height = u16::try_from(paragraph.line_count(width)).unwrap_or(frame.area().height - 2);
+
+        let area = Layout::default()
+            .margin(1)
+            .direction(Direction::Vertical)
+            .horizontal_margin((frame.area().width - width) / 2)
+            .constraints([
+                Constraint::Fill(1),
+                Constraint::Length(height),
+                Constraint::Fill(1),
+            ])
+            .split(frame.area())[1];
+
+        frame.render_widget(Clear, area);
+        frame.render_widget(paragraph, area);
+
         app.pop_up = Some(area);
         cursor_position = None; // do not show cursor!
     } else {
