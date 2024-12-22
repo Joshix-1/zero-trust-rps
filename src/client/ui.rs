@@ -1,6 +1,6 @@
 use ratatui::{
     layout::{Constraint, Direction, Layout},
-    style::{Color, Modifier, Style},
+    style::{Color, Modifier, Style, Stylize},
     text::{Line, Span, Text},
     widgets::{Block, Borders, Clear, Padding, Paragraph, Row, Table, Wrap},
     Frame,
@@ -37,6 +37,7 @@ pub fn render(app: &mut App, frame: &mut Frame) {
         .split(frame.area());
 
     let bold = Style::default().add_modifier(Modifier::BOLD);
+    // TODO: Exit x button!!
     let msg = vec![
         Span::raw("Press "),
         Span::styled("Esc", bold),
@@ -219,6 +220,7 @@ pub fn render(app: &mut App, frame: &mut Frame) {
         let block = Block::new()
             .title("Error")
             .borders(Borders::ALL)
+            .bg(Color::Indexed(232))
             .border_style(Style::default().fg(Color::Red));
 
         let widget = Paragraph::new(error.as_str())
