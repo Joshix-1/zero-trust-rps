@@ -213,10 +213,17 @@ pub fn render(app: &mut App, frame: &mut Frame) {
             .centered()
             .block(block);
 
+        let horiz_block_padd = 2u16; //  account for border of block
+
         // TODO: fix sometimes not all text gets displayed!
-        let width =  // +2 to account for border of block
-            frame.area().width.min((2 + error.as_str().len()).try_into().unwrap_or(u16::MAX));
-        let height = u16::try_from(paragraph.line_count(width)).unwrap_or(frame.area().height - 2);
+        let width = frame.area().width.min(
+            (error.as_str().len())
+                .try_into()
+                .unwrap_or(u16::MAX)
+                .saturating_add(horiz_block_padd),
+        );
+        let height = u16::try_from(paragraph.line_count(width.wrapping_sub(horiz_block_padd)))
+            .unwrap_or(frame.area().height - 2);
 
         let area = Layout::default()
             .margin(1)
