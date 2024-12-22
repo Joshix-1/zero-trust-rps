@@ -139,7 +139,9 @@ async fn run_main_loop<B: Backend>(app: &mut App, tui: &mut Tui<B>) -> DynResult
                                         app.cache.insert(user.id, InRoom);
                                     }
                                     state => {
-                                        Err(format!("user {id} joined game in state {state:?}"))?
+                                        if app.room.is_some() {  // isn't first room update
+                                            Err(format!("user {id} joined game in state {state:?}"))?
+                                        }
                                     }
                                 },
                                 Some(InRoom) => match user.state {
@@ -152,9 +154,17 @@ async fn run_main_loop<B: Backend>(app: &mut App, tui: &mut Tui<B>) -> DynResult
                                     }
                                 },
                                 Some(Played(hash)) => match user.state {
-                                    InRoom => Err(format!(
-                                        "user {id} switched to state InRoom without confirming {hash:?}"
-                                    ))?,
+                                    InRoom => {
+                                        if new_state.round.is_some() {
+                                            Err(format!(
+                                                "user {id} switched to state InRoom without confirming {hash:?}"
+                                            ))?
+                                        } else {
+                                            // TODO: improve behaviour, is a bit weird
+                                            // Can be ok, other user in round probably left
+                                            app.cache.insert(user.id, InRoom);
+                                        }
+                                    },
                                     Played(new_hash) => {
                                         if *hash != new_hash {
                                             Err(format!(

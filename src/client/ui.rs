@@ -56,6 +56,11 @@ pub fn render(app: &mut App, frame: &mut Frame) {
         } else {
             ""
         }),
+        Span::raw(if app.is_waiting_for_others() {
+            " waiting"
+        } else {
+            ""
+        }),
     ];
     let mut text = Text::from(Line::from(msg));
     text.push_line(Line::from(vec![
@@ -106,11 +111,13 @@ pub fn render(app: &mut App, frame: &mut Frame) {
             })
         };
         let input = Paragraph::new(Text::from(Line::from_iter(spans)))
-            .style(if app.user_tried_to_change_state_already {
-                Style::default()
-            } else {
-                Style::default().fg(ACTIVE_COLOUR)
-            })
+            .style(
+                if app.user_tried_to_change_state_already || app.is_waiting_for_others() {
+                    Style::default()
+                } else {
+                    Style::default().fg(ACTIVE_COLOUR)
+                },
+            )
             .scroll((0, scroll as u16))
             .block(
                 Block::default()

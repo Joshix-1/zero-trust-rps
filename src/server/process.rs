@@ -1,5 +1,7 @@
 use std::fmt::Display;
 
+use uuid::Uuid;
+
 use crate::{
     common::{
         connection::{GetNextMessageError, Reader, WriteMessageError, Writer},
@@ -51,8 +53,8 @@ pub(crate) async fn process<P: Display + Eq + std::hash::Hash + Clone, Conn: Rea
         ))
         .await?;
 
-    let mut user: Option<User> = None;
-    let mut room: Option<RoomId> = None;
+    let mut user = None;
+    let mut room = None;
 
     while let Some(msg) = stream.get_next_message::<ClientMessage>().await? {
         log::debug!("{peer}: {msg:?}");
@@ -105,12 +107,23 @@ impl From<String> for ProcessMessageError {
 
 async fn process_message<P: Display + Eq + std::hash::Hash + Clone, W: Writer>(
     message: ClientMessage,
-    user: &mut Option<User>,
+    user_id: &mut Option<Uuid>,
     room: &mut Option<RoomId>,
     peer: &P,
     streams: &Connections<P, W>,
     rooms: &Rooms<P>,
 ) -> Result<(), ProcessMessageError> {
+    let user: Option<User> = match (user_id.as_ref(), room.as_ref()) {
+        (Some(user_id), Some(room_id)) => {
+            let guard = rooms.lock().await;
+            if let Some(room) = guard.get(room_id) {
+                room.users.values().find(|u| u.id == *user_id).cloned()
+            } else {
+                None
+            }
+        }
+        _ => None,
+    };
     let _: () = match message {
         ClientMessage::Ping { c } => {
             streams
@@ -147,12 +160,8 @@ async fn process_message<P: Display + Eq + std::hash::Hash + Clone, W: Writer>(
                         state: UserState::InRoom,
                     },
                 );
-
-            *user = Some(User {
-                id: uuid,
-                state: UserState::InRoom,
-            });
             *room = Some(room_id);
+            *user_id = Some(uuid);
             log::info!("User {uuid} joined {room_id}");
             send_room_update(room_id, rooms, streams).await?;
         }
@@ -175,7 +184,6 @@ async fn process_message<P: Display + Eq + std::hash::Hash + Clone, W: Writer>(
                 }
             }
             u.state = UserState::Played(value);
-            *user = Some(u);
             let room_id = room.expect("should exist if user exists");
             let mut guard = rooms.lock().await;
             let room = guard.entry(room_id).or_insert_with(Default::default);
@@ -221,7 +229,6 @@ async fn process_message<P: Display + Eq + std::hash::Hash + Clone, W: Writer>(
             )?;
 
             u.state = UserState::Confirmed(hash_with_data);
-            *user = Some(u);
             rooms
                 .lock()
                 .await
@@ -238,7 +245,6 @@ async fn process_message<P: Display + Eq + std::hash::Hash + Clone, W: Writer>(
                 Err("not in confirmed state".to_string())?;
             }
             u.state = UserState::InRoom;
-            *user = Some(u);
             let room_id = room.expect("should exist if user exists");
 
             let mut guard = rooms.lock().await;

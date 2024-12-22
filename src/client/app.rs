@@ -18,7 +18,7 @@ use crate::common::{
 
 use super::ClientOptions;
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
 pub enum RpsState {
     BeforeRoom,
     InRoom,
@@ -134,6 +134,47 @@ impl App {
             RpsState::InRoom => MAX_DATA_LEN,
             RpsState::Played => 0,
             RpsState::Confirmed => 0,
+        }
+    }
+
+    pub fn is_waiting_for_others(&self) -> bool {
+        if let Some(room) = self.room.as_ref() {
+            if let Some(round) = room.round.as_ref() {
+                if !round.users.contains(&self.user) {
+                    // user not in round
+                    true
+                } else {
+                    let own_state = self.state;
+
+                    for user in &round.users {
+                        if *user == self.user {
+                            continue;
+                        }
+                        if let Some(state) = self.cache.get(user) {
+                            let rps_state = match state {
+                                UserState::InRoom => RpsState::InRoom,
+                                UserState::Played(_) => RpsState::Played,
+                                UserState::Confirmed(_) => RpsState::Confirmed,
+                            };
+                            let is_waiting = match own_state {
+                                RpsState::BeforeRoom => false,
+                                RpsState::InRoom => rps_state == RpsState::Confirmed,
+                                RpsState::Played => rps_state == RpsState::InRoom,
+                                RpsState::Confirmed => rps_state == RpsState::Played,
+                            };
+                            if is_waiting {
+                                return true;
+                            }
+                        }
+                    }
+
+                    false
+                }
+            } else {
+                false
+            }
+        } else {
+            false
         }
     }
 }

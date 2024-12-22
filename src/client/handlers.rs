@@ -44,7 +44,7 @@ pub async fn handle_key_events(key_event: KeyEvent, app: &mut App) -> DynResult<
 }
 
 pub async fn handle_confirm_action(app: &mut App) -> DynResult<()> {
-    if app.user_tried_to_change_state_already {
+    if app.user_tried_to_change_state_already || app.is_waiting_for_others() {
         return Ok(());
     }
     if app.submit_error.is_some() {

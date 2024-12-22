@@ -7,6 +7,7 @@ use std::sync::Arc;
 
 use crate::common::ip_display::IpDisplay;
 use crate::common::logging::configure_logging;
+use crate::common::message::UserState;
 use crate::common::quic::reader::QuicReader;
 use crate::common::result::DynResult;
 
@@ -82,10 +83,20 @@ async fn handle_endpoint(
                                     let mut guard = rooms.lock().await;
                                     let mut empty_keys = Vec::new();
                                     for (key, value) in guard.iter_mut() {
-                                        let updated = value.users.remove(&peer).is_some();
+                                        let removed = value.users.remove(&peer);
                                         if value.users.is_empty() {
                                             empty_keys.push(*key);
-                                        } else if updated {
+                                        } else if let Some(own) = removed.as_ref() {
+                                            if let Some(round) = value.round.as_ref() {
+                                                if round.users.contains(&own.id) {
+                                                    // TODO: improve! Current behaviour is weird
+                                                    // user of round left -> round broken -> set state of all to InRoom
+                                                    value.round = None;
+                                                    for (_, user) in value.users.iter_mut() {
+                                                        user.state = UserState::InRoom;
+                                                    }
+                                                }
+                                            }
                                             updated_rooms.push(*key);
                                         }
                                     }
