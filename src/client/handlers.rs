@@ -47,6 +47,10 @@ pub async fn handle_confirm_action(app: &mut App) -> DynResult<()> {
     if app.user_tried_to_change_state_already {
         return Ok(());
     }
+    if app.submit_error.is_some() {
+        app.close_err_pop_up();
+        return Ok(());
+    }
 
     app.submit_error = None;
 
@@ -74,44 +78,43 @@ pub async fn handle_confirm_action(app: &mut App) -> DynResult<()> {
         }
         InRoom => {
             app.secret = get_random_bytes();
+            let max_len = app.input_max_length() as usize;
 
             let input_bytes = app.input.value().as_bytes();
-            let mut arr = [0u8; 20];
-            #[expect(clippy::needless_range_loop)]
-            for i in 0..20 {
-                if let Some(b) = input_bytes.get(i) {
-                    arr[i] = *b;
-                }
-            }
-            app.curr_play = match RpsData::new(arr) {
-                Ok(string) => string,
-                Err(err) => {
-                    #[expect(clippy::needless_range_loop)]
-                    for i in err.valid_up_to()..20 {
-                        arr[i] = 0;
+
+            if app.input.value().is_empty() {
+                app.submit_error = Some("Cannot submit an empty string.".into())
+            } else if input_bytes.len() > max_len {
+                app.submit_error = Some(format!(
+                    "The provided input is too long, it can be at most {max_len} bytes long."
+                ))
+            } else {
+                let mut arr = [0u8; 20];
+                arr[..input_bytes.len()].copy_from_slice(input_bytes);
+
+                app.curr_play = RpsData::new(arr).expect(
+                    "should never fail as input_bytes has to be valid utf8 and can't be longer than allowed",
+                );
+
+                let room = app.room.as_ref().expect("state is InRoom");
+
+                let round = room.round.clone().unwrap_or_else(|| {
+                    let users: Box<[_]> = room.users.iter().map(|u| u.id).collect();
+                    Round {
+                        round_id: hash_users(users.iter().copied()),
+                        users,
                     }
-                    RpsData::new(arr)?
-                }
-            };
+                });
 
-            let room = app.room.as_ref().expect("state is InRoom");
+                let hash = app.curr_play.hash_keyed(&app.secret, &round);
 
-            let round = room.round.clone().unwrap_or_else(|| {
-                let users: Box<[_]> = room.users.iter().map(|u| u.id).collect();
-                Round {
-                    round_id: hash_users(users.iter().copied()),
-                    users,
-                }
-            });
-
-            let hash = app.curr_play.hash_keyed(&app.secret, &round);
-
-            app.request(ClientMessage::Play {
-                value: Hash::B3sum(hash),
-                round,
-            })
-            .await?;
-            app.input.reset();
+                app.request(ClientMessage::Play {
+                    value: Hash::B3sum(hash),
+                    round,
+                })
+                .await?;
+                app.input.reset();
+            }
         }
         Played => {
             let hash = app.curr_play.hash_keyed(
