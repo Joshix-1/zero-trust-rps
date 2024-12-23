@@ -79,6 +79,12 @@ pub fn render(app: &mut App, frame: &mut Frame) {
     frame.render_widget(help_message, chunks[0]);
 
     const ACTIVE_COLOUR: Color = Color::Yellow;
+    let input_border_colour =
+        if app.user_tried_to_change_state_already || app.is_waiting_for_others() {
+            Color::Gray
+        } else {
+            ACTIVE_COLOUR
+        };
     if app.text_input_allowed() {
         let width = chunks[0].width.max(3) - 3; // keep 2 for borders and 1 for cursor
 
@@ -111,18 +117,12 @@ pub fn render(app: &mut App, frame: &mut Frame) {
             })
         };
         let input = Paragraph::new(Text::from(Line::from_iter(spans)))
-            .style(
-                if app.user_tried_to_change_state_already || app.is_waiting_for_others() {
-                    Style::default()
-                } else {
-                    Style::default().fg(ACTIVE_COLOUR)
-                },
-            )
             .scroll((0, scroll as u16))
             .block(
                 Block::default()
                     .borders(Borders::ALL)
                     .title("Input")
+                    .fg(input_border_colour)
                     .padding(Padding::left(1)),
             );
 
@@ -137,7 +137,6 @@ pub fn render(app: &mut App, frame: &mut Frame) {
         app.confirm_button = None; // TODO: maybe button to right of text input??
     } else {
         app.confirm_button = Some(chunks[1]);
-        let style = Style::default().fg(ACTIVE_COLOUR);
         frame.render_widget(
             Paragraph::new(if app.state == RpsState::Confirmed {
                 "Continue"
@@ -145,8 +144,12 @@ pub fn render(app: &mut App, frame: &mut Frame) {
                 "Confirm"
             })
             .centered()
-            .style(style)
-            .block(Block::default().borders(Borders::ALL).style(style)),
+            .style(Style::default().fg(input_border_colour))
+            .block(
+                Block::default()
+                    .borders(Borders::ALL)
+                    .fg(input_border_colour),
+            ),
             chunks[1],
         );
     }
