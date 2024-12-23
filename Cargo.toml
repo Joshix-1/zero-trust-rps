@@ -4,6 +4,10 @@ version = "0.1.0"
 edition = "2021"
 default-run = "zero-trust-rps"
 
+[lib]
+name = "zero_trust_rps"
+required-features = []
+
 [[bin]]
 name = "zero-trust-rps"
 path = "src/main.rs"
