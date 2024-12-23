@@ -52,6 +52,8 @@ impl Reader for QuicReader {
     async fn get_next_message<T: DeserializeOwned>(
         &mut self,
     ) -> Result<Option<T>, GetNextMessageError> {
+        // TODO: fix message reading for messages that do not adhere to chunk boundaries
+        //       Maybe it's a good idea to ditch json and use MSGPACK https://github.com/3Hren/msgpack-rust?
         if self.buffer.is_empty() {
             match self.stream.read_chunk(MAX_CHUNK_SIZE, true).await? {
                 None => Ok(None),
