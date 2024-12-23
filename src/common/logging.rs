@@ -9,7 +9,7 @@ pub fn configure_logging(module: &'static str) -> Result<(), log::SetLoggerError
         } else {
             LogLevelNum::Debug
         })
-        .timestamp(Timestamp::Second)
+        .timestamp(Timestamp::Second) // TODO: timestamp format without redundant timezone??
         .show_module_names(false)
         .color(stderrlog::ColorChoice::Auto)
         .show_level(true)

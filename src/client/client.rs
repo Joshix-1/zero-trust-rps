@@ -27,6 +27,7 @@ pub async fn main(module: &'static str, options: &ClientOptions) -> DynResult<()
     if !stderr().is_terminal() {
         configure_logging(module)?;
     } else {
+        // TODO: log to file per default??
         eprintln!("Redirect stderr to a file to activate logging.");
     }
 
