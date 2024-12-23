@@ -10,7 +10,7 @@ use super::{
 
 type Version = u32;
 // INCREASE on BREAKING CHANGE
-pub const PROTOCOL_VERSION: Version = 4;
+pub const PROTOCOL_VERSION: Version = 1;
 
 pub type RoomId = u64;
 

@@ -1,7 +1,6 @@
 use std::sync::Arc;
 
 use async_std::sync::Mutex;
-use bytes::Bytes;
 use quinn::SendStream;
 use serde::Serialize;
 
@@ -12,12 +11,9 @@ impl Writer for SendStream {
         &mut self,
         value: T,
     ) -> Result<(), WriteMessageError> {
-        let mut json = serde_json::to_string(&value)?;
-        json.push_str(super::MESSAGE_TERMINATION);
-
-        self.write_chunk(Bytes::copy_from_slice(json.as_bytes()))
-            .await?;
-
+        let data = postcard::to_stdvec(&value)?;
+        log::debug!("wrote {} bytes", data.len());
+        self.write_all(&data).await?;
         Ok(())
     }
 }

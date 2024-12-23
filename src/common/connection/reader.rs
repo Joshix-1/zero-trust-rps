@@ -7,8 +7,8 @@ use thiserror::Error;
 pub enum GetNextMessageError {
     #[error("read error: {:?}", .0)]
     ReadErr(#[from] quinn::ReadError),
-    #[error("invalid json: {:?}", .0)]
-    JsonErr(#[from] serde_json::Error),
+    #[error("invalid data: {:?}", .0)]
+    DeserializeErr(#[from] postcard::Error),
 }
 
 pub trait Reader {
