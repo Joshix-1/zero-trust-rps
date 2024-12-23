@@ -17,6 +17,9 @@ pub fn read_certs_from_file(
     if options.domain == "localhost" {
         return Ok(get_localhost_keys());
     }
+
+    // TODO: allow reloading when the file changed or something.
+    //       Currently the server needs to be restartet when the certs get updated
     let certs = CertificateDer::pem_file_iter(
         options
             .public_pem
