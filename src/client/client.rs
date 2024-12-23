@@ -141,6 +141,8 @@ async fn run_main_loop<B: Backend>(app: &mut App, tui: &mut Tui<B>) -> DynResult
                                     state => {
                                         if app.room.is_some() {  // isn't first room update
                                             Err(format!("user {id} joined game in state {state:?}"))?
+                                        } else {
+                                            app.cache.insert(user.id, state); // cache as it's the first room update
                                         }
                                     }
                                 },
