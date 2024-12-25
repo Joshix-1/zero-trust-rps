@@ -1,6 +1,9 @@
 use std::path::PathBuf;
 
-use crate::common::constants::{CLAP_LONG_VERSION, DEFAULT_PORT, LOCALHOST};
+use crate::{
+    common::constants::{DEFAULT_PORT, LOCALHOST},
+    version::CLAP_LONG_VERSION,
+};
 use clap::Parser;
 
 #[derive(Parser)]

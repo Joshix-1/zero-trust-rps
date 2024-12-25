@@ -1,12 +1,13 @@
-pub mod client;
-pub mod common;
-pub mod server;
+mod client;
+mod common;
+mod server;
+mod version;
 
-use crate::common::constants::CLAP_LONG_VERSION;
 use clap::{Parser, Subcommand};
 use client::ClientOptions;
 use common::constants::CRATE_VERSION;
 use server::ServerOptions;
+use version::CLAP_LONG_VERSION;
 
 #[derive(Parser)]
 #[command(about, long_about = None)]

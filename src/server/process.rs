@@ -5,10 +5,11 @@ use uuid::Uuid;
 use crate::{
     common::{
         connection::{GetNextMessageError, Reader, WriteMessageError, Writer},
-        constants::{COMMIT_HASH, CRATE_VERSION},
+        constants::CRATE_VERSION,
         message::{ClientMessage, RoomId, ServerMessage, User, UserState, PROTOCOL_VERSION},
     },
     server::utils::send_room_update,
+    version::COMMIT_HASH,
 };
 
 use super::{

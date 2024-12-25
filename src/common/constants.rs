@@ -1,9 +1,6 @@
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
 use clap::crate_version;
-use shadow_rs::{concatcp, shadow};
-
-use super::hex::OwnedHexStr;
 
 pub const LOCALHOST: &str = "localhost";
 pub const DEFAULT_PORT: u16 = 8111;
@@ -20,36 +17,3 @@ pub const MAX_CHUNK_SIZE: usize = 1024 * 1024;
 
 #[allow(unused)]
 pub const CRATE_VERSION: &str = concat!("v", crate_version!());
-
-shadow!(build);
-
-pub type CommitHash = OwnedHexStr<32, 64>;
-pub const COMMIT_HASH: CommitHash = CommitHash::from_hex_str(build::COMMIT_HASH);
-
-#[expect(clippy::const_is_empty)]
-const TAG_BRANCH: &str = {
-    if build::TAG.is_empty() {
-        concatcp!("\ntag:          ", build::TAG)
-    } else if build::BRANCH.is_empty() {
-        concatcp!("\nbranch:       ", build::BRANCH)
-    } else {
-        ""
-    }
-};
-
-pub const CLAP_LONG_VERSION: &str = concatcp!(
-    CRATE_VERSION,
-    TAG_BRANCH,
-    "\ncommit:       ",
-    COMMIT_HASH.as_str(),
-    "\nbuild time:   ",
-    build::BUILD_TIME_3339,
-    "\nbuild target: ",
-    build::BUILD_TARGET,
-    // TODO: "\ntarget cpu: ",
-    // TODO: build::TARGET_CPU,
-    "\nrust version: ",
-    build::RUST_VERSION,
-    "\nbuild os:     ",
-    build::BUILD_OS,
-);

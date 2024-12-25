@@ -165,6 +165,7 @@ impl<const LEN: usize, const HLEN: usize> OwnedHexStr<LEN, HLEN> {
     }
 
     #[expect(clippy::needless_lifetimes)]
+    #[allow(unused)]
     pub fn chars<'a>(&'a self) -> impl DoubleEndedIterator<Item = char> + 'a {
         self.as_str().chars()
     }

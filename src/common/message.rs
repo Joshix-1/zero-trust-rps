@@ -4,13 +4,15 @@ use uuid::Uuid;
 
 use super::{
     blake3::{B3Hash, B3Key, Blake3Hash},
-    constants::CommitHash,
+    hex::OwnedHexStr,
     utils::hash_users,
 };
 
 type Version = u32;
 // INCREASE on BREAKING CHANGE
 pub const PROTOCOL_VERSION: Version = 1;
+
+pub type CommitHash = OwnedHexStr<32, 64>;
 
 pub type RoomId = u64;
 
@@ -20,6 +22,7 @@ pub enum Hash {
 }
 
 impl Hash {
+    #[allow(unused)]
     pub fn get_algorithm(&self) -> &'static str {
         match self {
             Hash::B3sum(_) => "blake3",
@@ -42,6 +45,7 @@ mod string {
     fixed_len_str!(20);
 
     impl FixedStr20 {
+        #[allow(unused)]
         pub const LEN: usize = 20;
     }
 }

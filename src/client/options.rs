@@ -4,9 +4,10 @@ use async_std::net::ToSocketAddrs as _;
 use clap::Parser;
 
 use crate::common::{
-    constants::{CLAP_LONG_VERSION, DEFAULT_PORT, LOCALHOST},
+    constants::{DEFAULT_PORT, LOCALHOST},
     result::DynResult,
 };
+use crate::version::CLAP_LONG_VERSION;
 
 #[derive(Parser)]
 #[command(version, about, long_about = None)]
