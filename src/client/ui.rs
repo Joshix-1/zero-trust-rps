@@ -31,7 +31,14 @@ pub fn render(app: &mut App, frame: &mut Frame) {
             [
                 Constraint::Length(2),
                 Constraint::Length(3),
-                Constraint::Min(1),
+                Constraint::Length(
+                    app.room
+                        .as_ref()
+                        .map(|app| app.users.len() + 2)
+                        .unwrap_or(0)
+                        .try_into()
+                        .expect("too many users"),
+                ),
             ]
             .as_ref(),
         )
