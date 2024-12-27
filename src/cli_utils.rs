@@ -1,4 +1,6 @@
-use crate::common::{constants::CRATE_VERSION, message::CommitHash};
+use std::future::Future;
+
+use crate::common::{constants::CRATE_VERSION, message::CommitHash, result::DynResult};
 
 shadow_rs::shadow!(build);
 
@@ -31,3 +33,7 @@ pub(super) const CLAP_LONG_VERSION: &str = shadow_rs::concatcp!(
     "\nbuild os:     ",
     build::BUILD_OS,
 );
+
+pub(crate) fn run(fut: impl Future<Output = DynResult<()>>) -> DynResult<()> {
+    async_std::task::block_on(fut)
+}
