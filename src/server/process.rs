@@ -3,13 +3,13 @@ use std::fmt::Display;
 use uuid::Uuid;
 
 use crate::{
+    cli_utils::COMMIT_HASH,
     common::{
         connection::{GetNextMessageError, Reader, WriteMessageError, Writer},
         constants::CRATE_VERSION,
         message::{ClientMessage, RoomId, ServerMessage, User, UserState, PROTOCOL_VERSION},
     },
     server::utils::send_room_update,
-    version::COMMIT_HASH,
 };
 
 use super::{

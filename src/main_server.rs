@@ -1,9 +1,9 @@
 use clap::Parser as _;
 use server::{server_main, ServerOptions};
 
+mod cli_utils;
 mod common;
 mod server;
-mod version;
 
 #[async_std::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {

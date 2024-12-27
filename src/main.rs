@@ -1,13 +1,13 @@
+mod cli_utils;
 mod client;
 mod common;
 mod server;
-mod version;
 
 use clap::{Parser, Subcommand};
+use cli_utils::CLAP_LONG_VERSION;
 use client::ClientOptions;
 use common::constants::CRATE_VERSION;
 use server::ServerOptions;
-use version::CLAP_LONG_VERSION;
 
 #[derive(Parser)]
 #[command(about, long_about = None)]

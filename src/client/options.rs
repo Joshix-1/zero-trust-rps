@@ -3,11 +3,11 @@ use std::{net::IpAddr, num::NonZeroU64};
 use async_std::net::ToSocketAddrs as _;
 use clap::Parser;
 
+use crate::cli_utils::CLAP_LONG_VERSION;
 use crate::common::{
     constants::{DEFAULT_PORT, LOCALHOST},
     result::DynResult,
 };
-use crate::version::CLAP_LONG_VERSION;
 
 #[derive(Parser)]
 #[command(version, about, long_about = None)]
