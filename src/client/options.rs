@@ -1,3 +1,4 @@
+use std::net::SocketAddr;
 use std::{net::IpAddr, num::NonZeroU64};
 
 use async_std::net::ToSocketAddrs as _;
@@ -31,17 +32,14 @@ impl ClientOptions {
         NonZeroU64::new(self.timeout)
     }
 
-    pub async fn resolve_to_ips(&self) -> DynResult<Vec<IpAddr>> {
+    pub async fn resolve_to_ips(&self) -> DynResult<Box<[SocketAddr]>> {
         if let Some(ip) = self.ip {
-            return Ok(vec![ip]);
+            return Ok(Box::new([SocketAddr::new(ip, self.port)]));
         }
 
-        let addrs = (self.domain.as_str(), 0u16).to_socket_addrs().await?;
+        let addrs = (self.domain.as_str(), self.port).to_socket_addrs().await?;
 
-        let (ipv4s, ipv6s) = addrs
-            .into_iter()
-            .map(|s| s.ip())
-            .partition::<Vec<_>, _>(|ip| ip.is_ipv4());
+        let (ipv4s, ipv6s) = addrs.into_iter().partition::<Vec<_>, _>(|ip| ip.is_ipv4());
 
         let ips_count = ipv4s.len() + ipv6s.len();
 
@@ -60,6 +58,6 @@ impl ClientOptions {
         interlaced.extend(left);
         interlaced.extend(right);
 
-        Ok(interlaced)
+        Ok(interlaced.into_boxed_slice())
     }
 }

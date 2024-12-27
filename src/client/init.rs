@@ -1,3 +1,4 @@
+use std::time::Duration;
 use std::{net::SocketAddr, sync::Arc};
 
 use futures::future::select_ok;
@@ -39,26 +40,31 @@ async fn create_connection(
         Conn(ConnectionError),
     }
 
-    let futures = options.resolve_to_ips().await?.into_iter().map(|ip| {
-        let client_config = client_config.clone();
-        Box::pin(async move {
-            let endpoint = Endpoint::client(SocketAddr::new(
-                if ip.is_ipv4() { ZERO_ADDR4 } else { ZERO_ADDR6 },
-                0,
-            ))
-            .map_err(|err| Error::Fatal(err.into()))?;
+    let futures = Box::into_iter(options.resolve_to_ips().await?)
+        .enumerate()
+        .map(|(i, addr)| {
+            let client_config = client_config.clone();
+            Box::pin(async move {
+                // wait to not spam requests
+                async_std::task::sleep(Duration::from_secs(i as u64)).await;
 
-            let connecting = endpoint
-                .connect_with(
-                    client_config.clone(),
-                    SocketAddr::new(ip, options.port),
-                    options.domain.as_str(),
-                )
+                let endpoint = Endpoint::client(SocketAddr::new(
+                    if addr.is_ipv4() {
+                        ZERO_ADDR4
+                    } else {
+                        ZERO_ADDR6
+                    },
+                    0,
+                ))
                 .map_err(|err| Error::Fatal(err.into()))?;
 
-            connecting.await.map_err(Error::Conn)
-        })
-    });
+                let connecting = endpoint
+                    .connect_with(client_config.clone(), addr, options.domain.as_str())
+                    .map_err(|err| Error::Fatal(err.into()))?;
+
+                connecting.await.map_err(Error::Conn)
+            })
+        });
 
     match select_ok(futures).await {
         Ok((connection, _)) => {
