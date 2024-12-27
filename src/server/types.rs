@@ -6,6 +6,7 @@ use crate::common::message::{RoomId, Round, User};
 
 type ArcMut<T> = Arc<Mutex<T>>;
 pub(crate) type Connections<K, Conn> = ArcMut<HashMap<K, Conn>>;
+// TODO: maybe nest ArcMut to allow locking individual rooms
 pub(crate) type Rooms<K> = ArcMut<HashMap<RoomId, RoomData<K>>>;
 
 #[derive(Debug, Clone)]
