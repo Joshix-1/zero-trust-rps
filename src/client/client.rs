@@ -128,6 +128,7 @@ async fn run_main_loop<B: Backend>(app: &mut App, tui: &mut Tui<B>) -> DynResult
                         if let Some(old_state) = &app.room {
                             assert_eq!(new_state.id, old_state.id);
                         }
+                        // TODO: validate the same state changes in the server
                         let mut old_cache_keys = app.cache.keys().copied().collect::<HashSet<_>>();
                         for user in &new_state.users {
                             old_cache_keys.remove(&user.id);
