@@ -2,9 +2,10 @@ use ratatui::{
     layout::{Constraint, Direction, Layout},
     style::{Color, Modifier, Style, Stylize},
     text::{Line, Span, Text},
-    widgets::{Block, Borders, Clear, Padding, Paragraph, Row, Table, Wrap},
+    widgets::{Block, Borders, Clear, List, Padding, Paragraph, Row, Table, Wrap},
     Frame,
 };
+use uuid::Uuid;
 
 use crate::common::hex::{parse_ascii_hex_digit, HEX_DIGITS};
 
@@ -39,6 +40,7 @@ pub fn render(app: &mut App, frame: &mut Frame) {
                         .try_into()
                         .expect("too many users"),
                 ),
+                Constraint::Min(1),
             ]
             .as_ref(),
         )
@@ -217,6 +219,40 @@ pub fn render(app: &mut App, frame: &mut Frame) {
         .block(Block::default().borders(Borders::ALL).title("Users"));
 
     frame.render_widget(messages, chunks[2]);
+
+    let old_plays = List::new(
+        app.old_plays
+            .iter()
+            .enumerate()
+            .rev()
+            .take(chunks[3].height as usize)
+            .map(|(i, round)| {
+                use std::fmt::Write as _;
+                let mut row = format!("{i}: ");
+
+                let mut buffer = Uuid::encode_buffer();
+                let mut round_iter = round.iter().peekable();
+                while let Some((id, play)) = round_iter.next() {
+                    write!(
+                        row,
+                        "{}: {:?}",
+                        id.as_hyphenated()
+                            .encode_lower(&mut buffer)
+                            .split('-')
+                            .next()
+                            .expect("split iterator should have at least one"),
+                        play.get_data()
+                    )
+                    .expect("writing to string should not fail");
+                    if round_iter.peek().is_some() {
+                        row.push_str(", ");
+                    }
+                }
+                row
+            }),
+    );
+
+    frame.render_widget(old_plays, chunks[3]);
 
     if let Some(error) = app.submit_error.as_ref() {
         let block = Block::new()

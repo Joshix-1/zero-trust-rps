@@ -11,7 +11,7 @@ use uuid::Uuid;
 
 use crate::common::{
     blake3::B3Key,
-    message::{ClientMessage, RoomState, RpsData, UserState},
+    message::{ClientMessage, HashWithData, RoomState, RpsData, UserState},
     result::DynResult,
     utils::get_random_bytes,
 };
@@ -55,6 +55,8 @@ pub struct App {
     pub confirm_button: Option<Rect>,
 
     cmesg_send: UnboundedSender<ClientMessage>,
+
+    pub old_plays: Vec<Box<[(Uuid, HashWithData)]>>,
 }
 
 impl App {
@@ -78,6 +80,7 @@ impl App {
             confirm_button: None,
             submit_error: None,
             pop_up: None,
+            old_plays: vec![],
         }
     }
 

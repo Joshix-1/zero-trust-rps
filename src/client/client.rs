@@ -18,6 +18,7 @@ use super::handlers::{handle_confirm_action, handle_key_events};
 use super::tui::Tui;
 use crate::client::app::RpsState;
 use crate::common::logging::configure_logging;
+use crate::common::message::UserState;
 use crate::common::result::DynResult;
 
 use super::ClientOptions;
@@ -214,6 +215,31 @@ async fn run_main_loop<B: Backend>(app: &mut App, tui: &mut Tui<B>) -> DynResult
                         if let Some(ref round) = new_state.round {
                             round.validate()?;
                         }
+
+                        let moves = new_state
+                            .users
+                            .iter()
+                            .filter_map(|user| {
+                                Some((
+                                    user.id,
+                                    match user.state {
+                                        UserState::Confirmed(data) => data,
+                                        _ => None?,
+                                    },
+                                ))
+                            })
+                            .collect::<Box<[_]>>();
+
+                        if let Some(room) = app.room.as_ref() {
+                            if let Some(round) = room.round.as_ref() {
+                                if round.users.len() == moves.len()
+                                    && app.old_plays.last().is_none_or(|last| *last != moves)
+                                {
+                                    app.old_plays.push(moves);
+                                }
+                            }
+                        }
+
                         let us = new_state
                             .users
                             .iter()
