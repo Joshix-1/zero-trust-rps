@@ -1,6 +1,6 @@
-use async_std::channel::{Receiver, SendError, Sender};
-use async_std::stream::StreamExt;
 use thiserror::Error;
+use tokio::sync::mpsc::error::SendError;
+use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
 
 use crate::client::event::Event;
 use crate::common::connection::{GetNextMessageError, Reader, WriteMessageError, Writer};
@@ -20,7 +20,7 @@ pub enum ReadMessagesError {
 
 pub async fn read_server_messages<Conn: Reader + Send>(
     mut conn: Conn,
-    sender: Sender<Event>,
+    sender: UnboundedSender<Event>,
 ) -> Result<(), ReadMessagesError> {
     use crate::client::event::ServerEvent;
     use crate::common::message::ServerMessage::*;
@@ -33,15 +33,9 @@ pub async fn read_server_messages<Conn: Reader + Send>(
         match msg {
             Hello(_, _, _) => return Err(ReadMessagesError::UnexpectedServerMessage("hello")),
             // Ping { s } => tcp_sender.send(ClientMessage::Pong { s }).await?,
-            Pong { c } => {
-                sender
-                    .send(Event::ServerEvent(ServerEvent::Pong { c }))
-                    .await?
-            }
+            Pong { c } => sender.send(Event::ServerEvent(ServerEvent::Pong { c }))?,
             RoomUpdate { new_state } => {
-                sender
-                    .send(Event::ServerEvent(ServerEvent::RoomUpdate { new_state }))
-                    .await?
+                sender.send(Event::ServerEvent(ServerEvent::RoomUpdate { new_state }))?
             }
             Error(string) => panic!("{}", string), // TODO: improve error handling!
         }
@@ -52,11 +46,11 @@ pub async fn read_server_messages<Conn: Reader + Send>(
 
 pub async fn send_messages<Conn: Writer + Send>(
     mut conn: Conn,
-    mut receiver: Receiver<ClientMessage>,
+    mut receiver: UnboundedReceiver<ClientMessage>,
 ) -> Result<(), WriteMessageError> {
     log::debug!("send_messages on thread {:?}", std::thread::current().id());
 
-    while let Some(message) = receiver.next().await {
+    while let Some(message) = receiver.recv().await {
         log::trace!(
             "Thread {:?} sending {message:?}",
             std::thread::current().id()

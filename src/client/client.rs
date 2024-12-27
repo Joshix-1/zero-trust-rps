@@ -3,14 +3,13 @@ use std::io::{stderr, IsTerminal as _, Stdout};
 use std::pin::pin;
 use std::time::{Duration, Instant};
 
-use async_std::channel::unbounded;
-use async_std::task::spawn;
 use crossterm::event::{KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use futures::pin_mut;
 use quinn::VarInt;
 use ratatui::layout::Position;
 use ratatui::prelude::{Backend, CrosstermBackend};
 use ratatui::Terminal;
+use tokio::sync::mpsc::unbounded_channel;
 
 use super::app::App;
 use super::connection::{read_server_messages, send_messages};
@@ -33,7 +32,7 @@ pub async fn main(module: &'static str, options: &ClientOptions) -> DynResult<()
 
     let (connection, writer, reader) = super::init::initialize_connection(options).await?;
 
-    let (cmsg_send, cmesg_recv) = unbounded();
+    let (cmsg_send, cmesg_recv) = unbounded_channel();
 
     // Create an application.
     let mut app = pin!(App::new(cmsg_send, options));
@@ -47,8 +46,8 @@ pub async fn main(module: &'static str, options: &ClientOptions) -> DynResult<()
         let events_sender = events.get_sender();
 
         futures::future::select(
-            spawn(send_messages(writer, cmesg_recv)),
-            spawn(read_server_messages(reader, events_sender)),
+            tokio::spawn(send_messages(writer, cmesg_recv)),
+            tokio::spawn(read_server_messages(reader, events_sender)),
         )
     };
 
@@ -79,12 +78,12 @@ pub async fn main(module: &'static str, options: &ClientOptions) -> DynResult<()
         Right((Left((res, _)), _)) => {
             println!("Disconnected");
             log::info!("Disconnected");
-            res?
+            res??
         }
         Right((Right((res, _)), _)) => {
             println!("Disconnected");
             log::info!("Disconnected");
-            res?
+            res??
         }
     };
     Ok(())
@@ -99,7 +98,7 @@ async fn run_main_loop<B: Backend>(app: &mut App, tui: &mut Tui<B>) -> DynResult
         // Render the user interface.
         tui.draw(app)?;
         // Handle events.
-        match tui.events.next().await? {
+        match tui.events.next().await.ok_or("Events channel closed")? {
             Event::Tick => app.tick().await?,
             Event::Key(key_event) => handle_key_events(key_event, app).await?,
             Event::Mouse(MouseEvent {

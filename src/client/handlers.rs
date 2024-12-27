@@ -68,8 +68,7 @@ pub async fn handle_confirm_action(app: &mut App) -> DynResult<()> {
                         app.request(ClientMessage::Join {
                             user: app.user,
                             room_id,
-                        })
-                        .await?;
+                        })?;
                         app.input.reset();
                     }
                     Err(err) => app.submit_error = Some(err.to_string()),
@@ -111,8 +110,7 @@ pub async fn handle_confirm_action(app: &mut App) -> DynResult<()> {
                 app.request(ClientMessage::Play {
                     value: Hash::B3sum(hash),
                     round,
-                })
-                .await?;
+                })?;
                 app.input.reset();
             }
         }
@@ -131,22 +129,18 @@ pub async fn handle_confirm_action(app: &mut App) -> DynResult<()> {
                 hash,
                 key: app.secret,
                 data: app.curr_play,
-            }))
-            .await?;
+            }))?;
         }
-        Confirmed => {
-            app.request(ClientMessage::RoundFinished {
-                round_id: app
-                    .room
-                    .as_ref()
-                    .expect("room")
-                    .round
-                    .as_ref()
-                    .expect("round")
-                    .round_id,
-            })
-            .await?
-        }
+        Confirmed => app.request(ClientMessage::RoundFinished {
+            round_id: app
+                .room
+                .as_ref()
+                .expect("room")
+                .round
+                .as_ref()
+                .expect("round")
+                .round_id,
+        })?,
     };
 
     if app.submit_error.is_none() {

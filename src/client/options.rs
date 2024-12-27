@@ -1,7 +1,6 @@
-use std::net::SocketAddr;
+use std::net::{SocketAddr, ToSocketAddrs};
 use std::{net::IpAddr, num::NonZeroU64};
 
-use async_std::net::ToSocketAddrs as _;
 use clap::Parser;
 
 use crate::cli_utils::CLAP_LONG_VERSION;
@@ -37,7 +36,7 @@ impl ClientOptions {
             return Ok(Box::new([SocketAddr::new(ip, self.port)]));
         }
 
-        let addrs = (self.domain.as_str(), self.port).to_socket_addrs().await?;
+        let addrs = (self.domain.as_str(), self.port).to_socket_addrs()?; // TODO: ASYNC??
 
         let (ipv4s, ipv6s) = addrs.into_iter().partition::<Vec<_>, _>(|ip| ip.is_ipv4());
 

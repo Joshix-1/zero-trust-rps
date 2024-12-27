@@ -35,5 +35,8 @@ pub(super) const CLAP_LONG_VERSION: &str = shadow_rs::concatcp!(
 );
 
 pub(crate) fn run(fut: impl Future<Output = DynResult<()>>) -> DynResult<()> {
-    async_std::task::block_on(fut)
+    tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()?
+        .block_on(fut)
 }

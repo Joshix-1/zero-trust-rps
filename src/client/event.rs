@@ -1,11 +1,8 @@
-use std::{future::Future, time::Duration};
+use std::{future::Future, pin::pin, time::Duration};
 
-use async_std::{
-    channel::{unbounded, Receiver, RecvError, Sender},
-    stream::StreamExt,
-};
 use crossterm::event::{Event as CrosstermEvent, KeyEvent, MouseEvent};
-use futures::FutureExt;
+use futures::{FutureExt as _, StreamExt as _};
+use tokio::sync::mpsc;
 
 use crate::common::message::RoomState;
 
@@ -35,47 +32,47 @@ pub enum ServerEvent {
 /// Terminal event handler.
 pub struct EventHandler {
     /// Event sender channel.
-    sender: Sender<Event>,
+    sender: mpsc::UnboundedSender<Event>,
     /// Event receiver channel.
-    receiver: Receiver<Event>,
+    receiver: mpsc::UnboundedReceiver<Event>,
     /// Event handler thread.
     #[expect(unused)]
-    handler: async_std::task::JoinHandle<()>,
+    handler: tokio::task::JoinHandle<()>,
 }
 
 impl EventHandler {
     /// Constructs a new instance of [`EventHandler`].
     pub fn new(tick_rate: Duration) -> Self {
-        let (sender, receiver) = unbounded();
+        let (sender, receiver) = mpsc::unbounded_channel();
         let _sender = sender.clone();
-        let handler = async_std::task::spawn(async move {
+        let handler = tokio::task::spawn(async move {
             let mut reader = crossterm::event::EventStream::new();
-            let mut interval = async_std::stream::interval(tick_rate);
+            let mut tick = tokio::time::interval(tick_rate);
 
             loop {
                 let mut crossterm_event = reader.next().fuse();
-                let mut timer = interval.next().fuse();
+                let mut tick_delay = pin!(tick.tick().fuse());
 
                 // _ = _sender.closed() => {
                 //   break;
                 // }
                 futures::select! {
-                  _ = timer => {
-                    _sender.send(Event::Tick).await.unwrap();
+                  _ = tick_delay => {
+                    _sender.send(Event::Tick).unwrap();
                   },
                   evt = crossterm_event => {
                         if let Some(Ok(evt)) = evt {
                             match evt {
                                 CrosstermEvent::Key(key) => {
                                     if key.kind == crossterm::event::KeyEventKind::Press {
-                                        _sender.send(Event::Key(key)).await.unwrap();
+                                        _sender.send(Event::Key(key)).unwrap();
                                     }
                                 },
                                 CrosstermEvent::Mouse(mouse) => {
-                                    _sender.send(Event::Mouse(mouse)).await.unwrap();
+                                    _sender.send(Event::Mouse(mouse)).unwrap();
                                 },
                                 CrosstermEvent::Resize(x, y) => {
-                                    _sender.send(Event::Resize(x, y)).await.unwrap();
+                                    _sender.send(Event::Resize(x, y)).unwrap();
                                 },
                                 CrosstermEvent::FocusLost => {
                                 },
@@ -97,11 +94,11 @@ impl EventHandler {
     }
 
     #[expect(clippy::needless_lifetimes)]
-    pub fn next<'a>(&'a mut self) -> impl Future<Output = Result<Event, RecvError>> + 'a {
+    pub fn next<'a>(&'a mut self) -> impl Future<Output = Option<Event>> + 'a {
         self.receiver.recv()
     }
 
-    pub fn get_sender(&self) -> Sender<Event> {
+    pub fn get_sender(&self) -> mpsc::UnboundedSender<Event> {
         self.sender.clone()
     }
 }

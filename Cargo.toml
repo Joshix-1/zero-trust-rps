@@ -40,9 +40,7 @@ lto = true
 opt-level = "z"
 
 [dependencies]
-futures = { version = "0.3.31" }
 rand = { version = "0.8.5" }
-async-std = { version = "1.13.0", features = ["unstable"] }
 uuid = { version = "1.11.0", features = ["serde"] }
 blake3 = { version = "1.5.5" }
 clap = { version = "4.5.23", features = ["derive", "cargo"] }
@@ -61,7 +59,7 @@ tui-input = { version = "0.11.1", optional = true }
 const_format = { version = "0.2.34", features = ["assertcp"] }
 shadow-rs = "0.36.0"
 quinn = { version = "0.11.6", default-features = false, features = [
-    "runtime-async-std",
+    "runtime-tokio",
     "rustls-aws-lc-rs",
 ] }
 rustls-pki-types = { version = "1.10.1", features = ["std"] }
@@ -71,6 +69,8 @@ stderrlog = { version = "0.6.0", default-features = false, features = [
     "timestamps",
 ] }
 log = "0.4.22"
+tokio = { version = "1.42.0", features = ["sync", "rt-multi-thread"] }
+futures = "0.3.31"
 
 [build-dependencies]
 shadow-rs = "0.36.0"

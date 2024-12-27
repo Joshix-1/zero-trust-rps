@@ -46,7 +46,7 @@ async fn create_connection(
             let client_config = client_config.clone();
             Box::pin(async move {
                 // wait to not spam requests
-                async_std::task::sleep(Duration::from_secs(i as u64)).await;
+                tokio::time::sleep(Duration::from_secs(i as u64)).await;
 
                 let endpoint = Endpoint::client(SocketAddr::new(
                     if addr.is_ipv4() {

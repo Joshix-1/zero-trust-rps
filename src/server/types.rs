@@ -1,6 +1,6 @@
 use std::{collections::HashMap, hash::Hash, sync::Arc};
 
-use async_std::sync::Mutex;
+use tokio::sync::Mutex;
 
 use crate::common::message::{RoomId, Round, User};
 

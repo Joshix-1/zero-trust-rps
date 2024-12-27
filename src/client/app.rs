@@ -4,8 +4,8 @@ use std::{
     time::{Duration, Instant},
 };
 
-use async_std::channel::{SendError, Sender};
 use ratatui::layout::Rect;
+use tokio::sync::mpsc::{error::SendError, UnboundedSender};
 use tui_input::Input;
 use uuid::Uuid;
 
@@ -54,12 +54,12 @@ pub struct App {
 
     pub confirm_button: Option<Rect>,
 
-    cmesg_send: Sender<ClientMessage>,
+    cmesg_send: UnboundedSender<ClientMessage>,
 }
 
 impl App {
     /// Constructs a new instance of [`App`].
-    pub fn new(cmesg_send: Sender<ClientMessage>, opts: &ClientOptions) -> Self {
+    pub fn new(cmesg_send: UnboundedSender<ClientMessage>, opts: &ClientOptions) -> Self {
         Self {
             running: true,
             user: Uuid::from_bytes(get_random_bytes()),
@@ -94,8 +94,7 @@ impl App {
                 self.expected_pong = Some(rand::random());
                 self.request(ClientMessage::Ping {
                     c: self.expected_pong.unwrap(),
-                })
-                .await?;
+                })?;
             }
         }
 
@@ -107,8 +106,8 @@ impl App {
         self.running = false;
     }
 
-    pub async fn request(&self, msg: ClientMessage) -> Result<(), SendError<ClientMessage>> {
-        self.cmesg_send.send(msg).await
+    pub fn request(&self, msg: ClientMessage) -> Result<(), Box<SendError<ClientMessage>>> {
+        Ok(self.cmesg_send.send(msg)?)
     }
 
     pub const fn text_input_allowed(&self) -> bool {

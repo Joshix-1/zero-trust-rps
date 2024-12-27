@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
-use async_std::sync::Mutex;
 use quinn::SendStream;
 use serde::Serialize;
+use tokio::sync::Mutex;
 
 use crate::common::connection::{WriteMessageError, Writer};
 
