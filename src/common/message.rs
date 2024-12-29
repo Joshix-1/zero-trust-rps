@@ -121,7 +121,7 @@ pub enum ClientMessage {
     Ping { c: u8 },
     // Pong { s: u8 },
     Join { room_id: RoomId, user: Uuid },
-    Play { value: Hash, round: Round },
+    Play { value: Hash, round: Round }, // client can send really big messages with this
     ConfirmPlay(HashWithData),
     RoundFinished { round_id: RoundId },
 }

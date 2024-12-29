@@ -41,6 +41,7 @@ impl Reader for QuicReader {
 async fn get_next_message<T: DeserializeOwned>(
     quic_reader: &mut QuicReader,
 ) -> Option<Result<Option<T>, GetNextMessageError>> {
+    // TODO: limit max message length to 10MB or something
     if !quic_reader.buffer.is_empty() {
         log::trace!("buffer is not empty");
         match postcard::take_from_bytes(&quic_reader.buffer) {
