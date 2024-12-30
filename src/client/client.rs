@@ -12,11 +12,11 @@ use ratatui::Terminal;
 use tokio::sync::mpsc::unbounded_channel;
 
 use super::app::App;
-use super::connection::{read_server_messages, send_messages};
 use super::event::{Event, EventHandler};
 use super::handlers::{handle_confirm_action, handle_key_events};
 use super::tui::Tui;
 use crate::client::app::RpsState;
+use crate::common::client::connection::{read_server_messages, send_messages};
 use crate::common::logging::configure_logging;
 use crate::common::message::UserState;
 use crate::common::result::DynResult;

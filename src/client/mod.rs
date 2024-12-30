@@ -1,7 +1,6 @@
 mod app;
 #[expect(clippy::module_inception)]
 mod client;
-mod connection;
 mod event;
 mod handlers;
 mod init;

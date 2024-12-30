@@ -1,4 +1,5 @@
 pub mod blake3;
+pub mod client;
 pub mod connection;
 pub mod constants;
 pub mod hex;

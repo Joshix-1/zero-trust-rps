@@ -4,7 +4,7 @@ use crossterm::event::{Event as CrosstermEvent, KeyEvent, MouseEvent};
 use futures::{FutureExt as _, StreamExt as _};
 use tokio::sync::mpsc;
 
-use crate::common::message::RoomState;
+use crate::common::{client::connection::SimplifiedServerMessage, message::RoomState};
 
 /// Terminal events.
 #[derive(Clone, Debug)]
@@ -27,6 +27,17 @@ pub enum Event {
 pub enum ServerEvent {
     Pong { c: u8 },
     RoomUpdate { new_state: RoomState },
+}
+
+impl From<SimplifiedServerMessage> for Event {
+    fn from(value: SimplifiedServerMessage) -> Self {
+        Event::ServerEvent(match value {
+            SimplifiedServerMessage::NewRoomState(new_state) => {
+                ServerEvent::RoomUpdate { new_state }
+            }
+            SimplifiedServerMessage::Pong(c) => ServerEvent::Pong { c },
+        })
+    }
 }
 
 /// Terminal event handler.

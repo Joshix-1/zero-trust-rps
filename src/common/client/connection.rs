@@ -1,28 +1,31 @@
 use thiserror::Error;
-use tokio::sync::mpsc::error::SendError;
-use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
+use tokio::sync::mpsc::UnboundedReceiver;
 
-use crate::client::event::Event;
 use crate::common::connection::{GetNextMessageError, Reader, WriteMessageError, Writer};
+use crate::common::message::RoomState;
 use crate::common::message::{ClientMessage, ServerMessage};
+
+use super::channel_sender::{ChannelSender, SendError};
+
+pub enum SimplifiedServerMessage {
+    NewRoomState(RoomState),
+    Pong(u8),
+}
 
 #[derive(Error, Debug)]
 pub enum ReadMessagesError {
     #[error("{:?}", .0)]
     ReadingFailed(#[from] GetNextMessageError),
     #[error("{:?}", .0)]
-    SendingFailed(#[from] SendError<Event>),
-    #[error("{:?}", .0)]
-    SendingFailed2(#[from] SendError<ClientMessage>),
+    SendError(#[from] SendError),
     #[error("Got unexpected {} from server", .0)]
     UnexpectedServerMessage(&'static str),
 }
 
 pub async fn read_server_messages<Conn: Reader + Send>(
     mut conn: Conn,
-    sender: UnboundedSender<Event>,
+    sender: impl ChannelSender<SimplifiedServerMessage>,
 ) -> Result<(), ReadMessagesError> {
-    use crate::client::event::ServerEvent;
     use crate::common::message::ServerMessage::*;
     log::debug!(
         "read_server_messages on thread {:?}",
@@ -33,9 +36,9 @@ pub async fn read_server_messages<Conn: Reader + Send>(
         match msg {
             Hello(_, _, _) => return Err(ReadMessagesError::UnexpectedServerMessage("hello")),
             // Ping { s } => tcp_sender.send(ClientMessage::Pong { s }).await?,
-            Pong { c } => sender.send(Event::ServerEvent(ServerEvent::Pong { c }))?,
+            Pong { c } => sender.send(SimplifiedServerMessage::Pong(c))?,
             RoomUpdate { new_state } => {
-                sender.send(Event::ServerEvent(ServerEvent::RoomUpdate { new_state }))?
+                sender.send(SimplifiedServerMessage::NewRoomState(new_state))?
             }
             Error(string) => panic!("{}", string), // TODO: improve error handling!
         }
