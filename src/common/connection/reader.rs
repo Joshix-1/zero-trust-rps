@@ -11,7 +11,7 @@ pub enum GetNextMessageError {
     DeserializeErr(#[from] postcard::Error),
 }
 
-pub trait Reader {
+pub trait Reader: Send {
     fn get_next_message<T: DeserializeOwned + Send>(
         &mut self,
     ) -> impl Future<Output = Result<Option<T>, GetNextMessageError>> + Send;

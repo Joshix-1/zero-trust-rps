@@ -1,3 +1,4 @@
+pub mod quic;
 mod reader;
 mod writer;
 

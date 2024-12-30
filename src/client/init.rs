@@ -5,7 +5,7 @@ use futures::future::select_ok;
 use quinn::rustls::{crypto::aws_lc_rs::default_provider, RootCertStore};
 use quinn::{ClientConfig, Connection, ConnectionError, Endpoint};
 
-use crate::common::quic::reader::QuicReader;
+use crate::common::connection::quic::QuicReader;
 use crate::common::{
     connection::{Reader, Writer},
     constants::{LOCALHOST, ZERO_ADDR4, ZERO_ADDR6},

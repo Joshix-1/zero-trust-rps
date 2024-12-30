@@ -5,7 +5,6 @@ pub mod hex;
 pub mod ip_display;
 pub mod logging;
 pub mod message;
-pub mod quic;
 pub mod result;
 pub mod tls_debug;
 pub mod utils;
