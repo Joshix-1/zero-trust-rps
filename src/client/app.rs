@@ -27,8 +27,11 @@ pub struct App {
     pub submit_error: Option<String>,
     pub pop_up: Option<Rect>,
 
-    pub timeout: Option<NonZeroU64>,
     pub client_state: ClientState,
+
+    pub timeout: Option<NonZeroU64>,
+    pub last_server_message: Instant,
+    pub expected_pong: Option<u8>,
 
     pub confirm_button: Option<Rect>,
 
@@ -49,23 +52,24 @@ impl App {
             pop_up: None,
             input: Default::default(),
             client_state: Default::default(),
+            last_server_message: Instant::now(),
+            expected_pong: None,
         }
     }
 
     /// Handles the tick event of the terminal.
     pub async fn tick(&mut self) -> DynResult<()> {
         if let Some(timeout) = self.timeout {
-            let since_last_server_msg =
-                Instant::now().duration_since(self.client_state.last_server_message);
+            let since_last_server_msg = Instant::now().duration_since(self.last_server_message);
             if since_last_server_msg > Duration::from_secs(timeout.into()) {
                 // TODO: maybe show that you are offline
                 Err(format!("No server message for the last {timeout} secs."))?;
-            } else if self.client_state.expected_pong.is_none()
+            } else if self.expected_pong.is_none()
                 && since_last_server_msg > Duration::from_secs(timeout.get() / 2)
             {
-                self.client_state.expected_pong = Some(rand::random());
+                self.expected_pong = Some(rand::random());
                 self.request(ClientMessage::Ping {
-                    c: self.client_state.expected_pong.unwrap(),
+                    c: self.expected_pong.unwrap(),
                 })?;
             }
         }
@@ -82,7 +86,7 @@ impl App {
         Ok(self.cmesg_send.send(msg)?)
     }
 
-    pub const fn text_input_allowed(&self) -> bool {
+    pub fn text_input_allowed(&self) -> bool {
         match self.client_state.state {
             RpsState::BeforeRoom => true,
             RpsState::InRoom => true,
