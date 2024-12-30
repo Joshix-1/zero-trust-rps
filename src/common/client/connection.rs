@@ -1,4 +1,3 @@
-use clap::error;
 use thiserror::Error;
 use tokio::sync::mpsc::UnboundedReceiver;
 
