@@ -15,8 +15,8 @@ use super::app::App;
 use super::event::{Event, EventHandler};
 use super::handlers::{handle_confirm_action, handle_key_events};
 use super::tui::Tui;
-use crate::client::app::RpsState;
 use crate::common::client::connection::{read_server_messages, send_messages};
+use crate::common::client::state::RpsState;
 use crate::common::logging::configure_logging;
 use crate::common::message::UserState;
 use crate::common::result::DynResult;
@@ -122,36 +122,41 @@ async fn run_main_loop<B: Backend>(app: &mut App, tui: &mut Tui<B>) -> DynResult
             Event::Mouse(_) => {}
             Event::Resize(_, _) => {}
             Event::ServerEvent(evt) => {
-                app.last_server_message = Instant::now();
+                app.client_state.last_server_message = Instant::now();
                 use super::event::ServerEvent::*;
                 match evt {
                     RoomUpdate { new_state } => {
-                        if let Some(old_state) = &app.room {
+                        if let Some(old_state) = &app.client_state.room {
                             assert_eq!(new_state.id, old_state.id);
                         }
                         // TODO: validate the same state changes in the server
-                        let mut old_cache_keys = app.cache.keys().copied().collect::<HashSet<_>>();
+                        let mut old_cache_keys = app
+                            .client_state
+                            .cache
+                            .keys()
+                            .copied()
+                            .collect::<HashSet<_>>();
                         for user in &new_state.users {
                             old_cache_keys.remove(&user.id);
                             // TODO: Do not exit client on error!
                             let id = user.id;
-                            match app.cache.get(&user.id) {
+                            match app.client_state.cache.get(&user.id) {
                                 None => match user.state {
                                     InRoom => {
-                                        app.cache.insert(user.id, InRoom);
+                                        app.client_state.cache.insert(user.id, InRoom);
                                     }
                                     state => {
-                                        if app.room.is_some() {  // isn't first room update
+                                        if app.client_state.room.is_some() {  // isn't first room update
                                             Err(format!("user {id} joined game in state {state:?}"))?
                                         } else {
-                                            app.cache.insert(user.id, state); // cache as it's the first room update
+                                            app.client_state.cache.insert(user.id, state); // cache as it's the first room update
                                         }
                                     }
                                 },
                                 Some(InRoom) => match user.state {
                                     InRoom => (),
                                     Played(hash) => {
-                                        app.cache.insert(user.id, Played(hash));
+                                        app.client_state.cache.insert(user.id, Played(hash));
                                     }
                                     Confirmed(_) => {
                                         Err(format!("user {id} confirmed without playing before"))?
@@ -166,7 +171,7 @@ async fn run_main_loop<B: Backend>(app: &mut App, tui: &mut Tui<B>) -> DynResult
                                         } else {
                                             // TODO: improve behaviour, is a bit weird
                                             // Can be ok, other user in round probably left
-                                            app.cache.insert(user.id, InRoom);
+                                            app.client_state.cache.insert(user.id, InRoom);
                                         }
                                     },
                                     Played(new_hash) => {
@@ -182,7 +187,7 @@ async fn run_main_loop<B: Backend>(app: &mut App, tui: &mut Tui<B>) -> DynResult
                                                 "user {id} did not confirm {hash:?}, instead played: {hash_with_data:?}"
                                             ))?
                                         }
-                                        app.cache.insert(user.id, Confirmed(hash_with_data));
+                                        app.client_state.cache.insert(user.id, Confirmed(hash_with_data));
                                         hash_with_data.verify(
                                             new_state.round.as_ref().ok_or_else(
                                                 || format!("No current round while {id} confirmed")
@@ -193,7 +198,7 @@ async fn run_main_loop<B: Backend>(app: &mut App, tui: &mut Tui<B>) -> DynResult
                                 Some(Confirmed(hash_with_data)) => {
                                     match user.state {
                                         InRoom => {
-                                            app.cache.insert(user.id, InRoom);
+                                            app.client_state.cache.insert(user.id, InRoom);
                                         },
                                         Played(hash) => Err(format!(
                                             "user {id} played {hash:?} directly after confirming without being in room before"
@@ -210,7 +215,7 @@ async fn run_main_loop<B: Backend>(app: &mut App, tui: &mut Tui<B>) -> DynResult
                             }
                         }
                         for key in old_cache_keys {
-                            app.cache.remove(&key);
+                            app.client_state.cache.remove(&key);
                         }
                         if let Some(ref round) = new_state.round {
                             round.validate()?;
@@ -230,12 +235,16 @@ async fn run_main_loop<B: Backend>(app: &mut App, tui: &mut Tui<B>) -> DynResult
                             })
                             .collect::<Box<[_]>>();
 
-                        if let Some(room) = app.room.as_ref() {
+                        if let Some(room) = app.client_state.room.as_ref() {
                             if let Some(round) = room.round.as_ref() {
                                 if round.users.len() == moves.len()
-                                    && app.old_plays.last().is_none_or(|last| *last != moves)
+                                    && app
+                                        .client_state
+                                        .old_plays
+                                        .last()
+                                        .is_none_or(|last| *last != moves)
                                 {
-                                    app.old_plays.push(moves);
+                                    app.client_state.old_plays.push(moves);
                                 }
                             }
                         }
@@ -243,7 +252,7 @@ async fn run_main_loop<B: Backend>(app: &mut App, tui: &mut Tui<B>) -> DynResult
                         let us = new_state
                             .users
                             .iter()
-                            .find(|user| user.id == app.user)
+                            .find(|user| user.id == app.client_state.user)
                             .ok_or("we should be in the room we get updates from")?;
 
                         use crate::common::message::UserState::*;
@@ -251,18 +260,21 @@ async fn run_main_loop<B: Backend>(app: &mut App, tui: &mut Tui<B>) -> DynResult
                             InRoom => RpsState::InRoom,
                             Played(_) => RpsState::Played,
                             Confirmed(data) => {
-                                assert_eq!(data.get_data(), app.curr_play.trim_end_matches('\0'));
+                                assert_eq!(
+                                    data.get_data(),
+                                    app.client_state.curr_play.trim_end_matches('\0')
+                                );
                                 RpsState::Confirmed
                             }
                         };
-                        if app.state != new_rps_state {
+                        if app.client_state.state != new_rps_state {
                             app.user_tried_to_change_state_already = false;
-                            app.state = new_rps_state;
+                            app.client_state.state = new_rps_state;
                         }
 
-                        app.room = Some(new_state);
+                        app.client_state.room = Some(new_state);
                     }
-                    Pong { c } => assert_eq!(app.expected_pong.take(), Some(c)),
+                    Pong { c } => assert_eq!(app.client_state.expected_pong.take(), Some(c)),
                 }
             }
         }

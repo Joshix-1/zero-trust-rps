@@ -55,8 +55,8 @@ pub async fn handle_confirm_action(app: &mut App) -> DynResult<()> {
     app.submit_error = None;
 
     // TODO: ONLY ALLOW ACTION IF SERVER WILL ALLOW IT
-    use super::app::RpsState::*;
-    match app.state {
+    use crate::common::client::state::RpsState::*;
+    match app.client_state.state {
         BeforeRoom => {
             if app.input.value().len() < MIN_ROOM_CODE_LEN {
                 app.submit_error = Some(format!(
@@ -66,7 +66,7 @@ pub async fn handle_confirm_action(app: &mut App) -> DynResult<()> {
                 match app.input.value().parse() {
                     Ok(room_id) => {
                         app.request(ClientMessage::Join {
-                            user: app.user,
+                            user: app.client_state.user,
                             room_id,
                         })?;
                         app.input.reset();
@@ -76,7 +76,7 @@ pub async fn handle_confirm_action(app: &mut App) -> DynResult<()> {
             }
         }
         InRoom => {
-            app.secret = get_random_bytes();
+            app.client_state.secret = get_random_bytes();
             let max_len = app.input_max_length() as usize;
 
             let input_bytes = app.input.value().as_bytes();
@@ -91,11 +91,11 @@ pub async fn handle_confirm_action(app: &mut App) -> DynResult<()> {
                 let mut arr = [0u8; 20];
                 arr[..input_bytes.len()].copy_from_slice(input_bytes);
 
-                app.curr_play = RpsData::new(arr).expect(
+                app.client_state.curr_play = RpsData::new(arr).expect(
                     "should never fail as input_bytes has to be valid utf8 and can't be longer than allowed",
                 );
 
-                let room = app.room.as_ref().expect("state is InRoom");
+                let room = app.client_state.room.as_ref().expect("state is InRoom");
 
                 let round = room.round.clone().unwrap_or_else(|| {
                     let users: Box<[_]> = room.users.iter().map(|u| u.id).collect();
@@ -105,7 +105,10 @@ pub async fn handle_confirm_action(app: &mut App) -> DynResult<()> {
                     }
                 });
 
-                let hash = app.curr_play.hash_keyed(&app.secret, &round);
+                let hash = app
+                    .client_state
+                    .curr_play
+                    .hash_keyed(&app.client_state.secret, &round);
 
                 app.request(ClientMessage::Play {
                     value: Hash::B3sum(hash),
@@ -115,9 +118,10 @@ pub async fn handle_confirm_action(app: &mut App) -> DynResult<()> {
             }
         }
         Played => {
-            let hash = app.curr_play.hash_keyed(
-                &app.secret,
-                app.room
+            let hash = app.client_state.curr_play.hash_keyed(
+                &app.client_state.secret,
+                app.client_state
+                    .room
                     .as_ref()
                     .expect("room")
                     .round
@@ -127,12 +131,13 @@ pub async fn handle_confirm_action(app: &mut App) -> DynResult<()> {
 
             app.request(ClientMessage::ConfirmPlay(HashWithData::B3sum {
                 hash,
-                key: app.secret,
-                data: app.curr_play,
+                key: app.client_state.secret,
+                data: app.client_state.curr_play,
             }))?;
         }
         Confirmed => app.request(ClientMessage::RoundFinished {
             round_id: app
+                .client_state
                 .room
                 .as_ref()
                 .expect("room")

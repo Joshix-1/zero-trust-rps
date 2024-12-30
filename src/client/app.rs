@@ -1,5 +1,4 @@
 use std::{
-    collections::HashMap,
     num::NonZeroU64,
     time::{Duration, Instant},
 };
@@ -7,24 +6,14 @@ use std::{
 use ratatui::layout::Rect;
 use tokio::sync::mpsc::{error::SendError, UnboundedSender};
 use tui_input::Input;
-use uuid::Uuid;
 
 use crate::common::{
-    blake3::B3Key,
-    message::{ClientMessage, HashWithData, RoomState, RpsData, UserState},
+    client::state::{ClientState, RpsState},
+    message::{ClientMessage, RpsData, UserState},
     result::DynResult,
-    utils::get_random_bytes,
 };
 
 use super::ClientOptions;
-
-#[derive(Debug, PartialEq, Eq, Clone, Copy)]
-pub enum RpsState {
-    BeforeRoom,
-    InRoom,
-    Played,
-    Confirmed,
-}
 
 /// Application.
 #[derive(Debug)]
@@ -32,31 +21,18 @@ pub struct App {
     /// Is the application running?
     pub running: bool,
 
-    pub user: Uuid,
-
-    pub input: Input,
     pub hide_inputs: bool,
+    pub input: Input,
     pub user_tried_to_change_state_already: bool,
-
     pub submit_error: Option<String>,
     pub pop_up: Option<Rect>,
 
-    pub state: RpsState,
-
-    pub secret: B3Key,
-    pub curr_play: RpsData,
-    pub room: Option<RoomState>,
-    pub cache: HashMap<Uuid, UserState>,
-
-    pub last_server_message: Instant,
-    pub expected_pong: Option<u8>,
     pub timeout: Option<NonZeroU64>,
+    pub client_state: ClientState,
 
     pub confirm_button: Option<Rect>,
 
     cmesg_send: UnboundedSender<ClientMessage>,
-
-    pub old_plays: Vec<Box<[(Uuid, HashWithData)]>>,
 }
 
 impl App {
@@ -64,39 +40,32 @@ impl App {
     pub fn new(cmesg_send: UnboundedSender<ClientMessage>, opts: &ClientOptions) -> Self {
         Self {
             running: true,
-            user: Uuid::from_bytes(get_random_bytes()),
-            input: Input::default(),
-            state: RpsState::BeforeRoom,
-            secret: get_random_bytes(),
-            curr_play: RpsData::new([0; 20]).unwrap(),
-            room: None,
             cmesg_send,
-            hide_inputs: opts.hide_inputs,
-            last_server_message: Instant::now(),
-            expected_pong: None,
-            timeout: opts.get_timeout(),
-            cache: HashMap::new(),
             user_tried_to_change_state_already: false,
+            hide_inputs: opts.hide_inputs,
+            timeout: opts.get_timeout(),
             confirm_button: None,
             submit_error: None,
             pop_up: None,
-            old_plays: vec![],
+            input: Default::default(),
+            client_state: Default::default(),
         }
     }
 
     /// Handles the tick event of the terminal.
     pub async fn tick(&mut self) -> DynResult<()> {
         if let Some(timeout) = self.timeout {
-            let since_last_server_msg = Instant::now().duration_since(self.last_server_message);
+            let since_last_server_msg =
+                Instant::now().duration_since(self.client_state.last_server_message);
             if since_last_server_msg > Duration::from_secs(timeout.into()) {
                 // TODO: maybe show that you are offline
                 Err(format!("No server message for the last {timeout} secs."))?;
-            } else if self.expected_pong.is_none()
+            } else if self.client_state.expected_pong.is_none()
                 && since_last_server_msg > Duration::from_secs(timeout.get() / 2)
             {
-                self.expected_pong = Some(rand::random());
+                self.client_state.expected_pong = Some(rand::random());
                 self.request(ClientMessage::Ping {
-                    c: self.expected_pong.unwrap(),
+                    c: self.client_state.expected_pong.unwrap(),
                 })?;
             }
         }
@@ -114,7 +83,7 @@ impl App {
     }
 
     pub const fn text_input_allowed(&self) -> bool {
-        match self.state {
+        match self.client_state.state {
             RpsState::BeforeRoom => true,
             RpsState::InRoom => true,
             RpsState::Played => false,
@@ -131,7 +100,7 @@ impl App {
         const MAX_U64_LEN: u16 = u64::MAX.ilog10() as u16 + 1;
         const MAX_DATA_LEN: u16 = RpsData::LEN as u16;
 
-        match self.state {
+        match self.client_state.state {
             RpsState::BeforeRoom => MAX_U64_LEN,
             RpsState::InRoom => MAX_DATA_LEN,
             RpsState::Played => 0,
@@ -140,19 +109,19 @@ impl App {
     }
 
     pub fn is_waiting_for_others(&self) -> bool {
-        if let Some(room) = self.room.as_ref() {
+        if let Some(room) = self.client_state.room.as_ref() {
             if let Some(round) = room.round.as_ref() {
-                if !round.users.contains(&self.user) {
+                if !round.users.contains(&self.client_state.user) {
                     // user not in round
                     true
                 } else {
-                    let own_state = self.state;
+                    let own_state = self.client_state.state;
 
                     for user in &round.users {
-                        if *user == self.user {
+                        if *user == self.client_state.user {
                             continue;
                         }
-                        if let Some(state) = self.cache.get(user) {
+                        if let Some(state) = self.client_state.cache.get(user) {
                             let rps_state = match state {
                                 UserState::InRoom => RpsState::InRoom,
                                 UserState::Played(_) => RpsState::Played,

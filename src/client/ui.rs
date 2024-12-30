@@ -7,9 +7,12 @@ use ratatui::{
 };
 use uuid::Uuid;
 
-use crate::common::hex::{parse_ascii_hex_digit, HEX_DIGITS};
+use crate::common::{
+    client::state::RpsState,
+    hex::{parse_ascii_hex_digit, HEX_DIGITS},
+};
 
-use super::app::{App, RpsState};
+use super::app::App;
 
 pub const MIN_ROOM_CODE_LEN: usize = 4;
 
@@ -33,7 +36,8 @@ pub fn render(app: &mut App, frame: &mut Frame) {
                 Constraint::Length(2),
                 Constraint::Length(3),
                 Constraint::Length(
-                    app.room
+                    app.client_state
+                        .room
                         .as_ref()
                         .map(|app| app.users.len() + 2)
                         .unwrap_or(0)
@@ -54,7 +58,7 @@ pub fn render(app: &mut App, frame: &mut Frame) {
         Span::raw(" to exit, "),
         Span::styled("Enter", bold),
         Span::raw(" to "),
-        Span::raw(match app.state {
+        Span::raw(match app.client_state.state {
             RpsState::BeforeRoom => "join a room with that numeric id.",
             RpsState::InRoom => "play the typed word.",
             RpsState::Played => "send confirmation of your play.",
@@ -75,14 +79,15 @@ pub fn render(app: &mut App, frame: &mut Frame) {
     text.push_line(Line::from(vec![
         Span::raw("Room: "),
         Span::styled(
-            app.room
+            app.client_state
+                .room
                 .as_ref()
                 .map(|room| format!("{:04}", room.id))
                 .unwrap_or_else(|| "?".repeat(MIN_ROOM_CODE_LEN)),
             bold,
         ),
         Span::raw(" User: "),
-        Span::styled(app.user.to_string(), bold),
+        Span::styled(app.client_state.user.to_string(), bold),
     ]));
     let help_message = Paragraph::new(text);
     frame.render_widget(help_message, chunks[0]);
@@ -105,7 +110,7 @@ pub fn render(app: &mut App, frame: &mut Frame) {
             app.input.value().chars().map(move |ch| {
                 bytes += ch.len_utf8();
                 let colour = if bytes > usize::from(app.input_max_length())
-                    || app.state == RpsState::BeforeRoom && !ch.is_ascii_digit()
+                    || app.client_state.state == RpsState::BeforeRoom && !ch.is_ascii_digit()
                 {
                     Some(Color::Red)
                 } else {
@@ -147,7 +152,7 @@ pub fn render(app: &mut App, frame: &mut Frame) {
     } else {
         app.confirm_button = Some(chunks[1]);
         frame.render_widget(
-            Paragraph::new(if app.state == RpsState::Confirmed {
+            Paragraph::new(if app.client_state.state == RpsState::Confirmed {
                 "Continue"
             } else {
                 "Confirm"
@@ -164,12 +169,13 @@ pub fn render(app: &mut App, frame: &mut Frame) {
     }
 
     let users: Vec<Row> = app
+        .client_state
         .room
         .as_ref()
         .iter()
         .flat_map(|room| room.users.iter().map(|u| (u, room.round.as_ref())))
         .map(|(u, round)| {
-            let is_you = u.id == app.user;
+            let is_you = u.id == app.client_state.user;
             let is_active = round.is_some_and(|round| round.users.contains(&u.id));
             let flags = if is_you { "◂" } else { " " };
             use crate::common::message::UserState::*;
@@ -221,7 +227,8 @@ pub fn render(app: &mut App, frame: &mut Frame) {
     frame.render_widget(messages, chunks[2]);
 
     let old_plays = List::new(
-        app.old_plays
+        app.client_state
+            .old_plays
             .iter()
             .enumerate()
             .rev()
