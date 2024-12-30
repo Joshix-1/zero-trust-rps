@@ -1,3 +1,4 @@
+use clap::error;
 use thiserror::Error;
 use tokio::sync::mpsc::UnboundedReceiver;
 
@@ -20,6 +21,8 @@ pub enum ReadMessagesError {
     SendError(#[from] SendError),
     #[error("Got unexpected {} from server", .0)]
     UnexpectedServerMessage(&'static str),
+    #[error("Got error from server: {:?}", .0)]
+    ErrorFromServer(String),
 }
 
 pub async fn read_server_messages<Conn: Reader + Send>(
@@ -40,7 +43,7 @@ pub async fn read_server_messages<Conn: Reader + Send>(
             RoomUpdate { new_state } => {
                 sender.send(SimplifiedServerMessage::NewRoomState(new_state))?
             }
-            Error(string) => panic!("{}", string), // TODO: improve error handling!
+            Error(string) => return Err(ReadMessagesError::ErrorFromServer(string)), // TODO: improve error handling!
         }
     }
 
