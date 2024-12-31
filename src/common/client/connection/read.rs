@@ -24,7 +24,7 @@ pub enum ReadMessagesError {
 }
 
 pub async fn read_server_messages(
-    mut conn: impl Reader + Send,
+    mut conn: impl Reader,
     sender: impl AsyncChannelSender<SimplifiedServerMessage>,
 ) -> Result<(), ReadMessagesError> {
     use crate::common::message::ServerMessage::*;

@@ -5,7 +5,7 @@ use futures::future::select_ok;
 use quinn::rustls::{crypto::aws_lc_rs::default_provider, RootCertStore};
 use quinn::{ClientConfig, Connection, ConnectionError, Endpoint};
 
-use crate::common::client::connect;
+use crate::common::client::connection::init::initialize_connection_private;
 use crate::common::{
     connection::{Reader, Writer},
     constants::{LOCALHOST, ZERO_ADDR4, ZERO_ADDR6},
@@ -81,5 +81,5 @@ pub async fn initialize_connection(
 ) -> DynResult<(Connection, impl Writer, impl Reader)> {
     let connection = create_quic_connection(options).await?;
 
-    connect::initialize_connection_private(connection, &options.domain, options.port, true).await
+    initialize_connection_private(connection, &options.domain, options.port, true).await
 }

@@ -6,7 +6,7 @@ use crate::common::{
 };
 
 pub async fn send_messages(
-    mut conn: impl Writer + Send,
+    mut conn: impl Writer,
     mut receiver: UnboundedReceiver<ClientMessage>,
 ) -> Result<(), WriteMessageError> {
     log::debug!("send_messages on thread {:?}", std::thread::current().id());
