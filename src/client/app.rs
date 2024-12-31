@@ -30,7 +30,6 @@ pub struct App {
     pub client_state: ClientState,
 
     pub timeout: Option<NonZeroU64>,
-    pub last_server_message: Instant,
     pub expected_pong: Option<u8>,
 
     pub confirm_button: Option<Rect>,
@@ -52,7 +51,6 @@ impl App {
             pop_up: None,
             input: Default::default(),
             client_state: Default::default(),
-            last_server_message: Instant::now(),
             expected_pong: None,
         }
     }
@@ -60,7 +58,8 @@ impl App {
     /// Handles the tick event of the terminal.
     pub async fn tick(&mut self) -> DynResult<()> {
         if let Some(timeout) = self.timeout {
-            let since_last_server_msg = Instant::now().duration_since(self.last_server_message);
+            let since_last_server_msg =
+                Instant::now().duration_since(self.client_state.last_server_message);
             if since_last_server_msg > Duration::from_secs(timeout.into()) {
                 // TODO: maybe show that you are offline
                 Err(format!("No server message for the last {timeout} secs."))?;

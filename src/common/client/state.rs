@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::{collections::HashMap, time::Instant};
 
 use uuid::Uuid;
 
@@ -27,6 +27,7 @@ pub struct ClientState {
     pub cache: HashMap<Uuid, UserState>,
 
     pub old_plays: Vec<Box<[(Uuid, HashWithData)]>>,
+    pub last_server_message: Instant,
 }
 
 impl Default for ClientState {
@@ -39,6 +40,7 @@ impl Default for ClientState {
             cache: HashMap::new(),
             old_plays: vec![],
             user: Uuid::from_bytes(get_random_bytes()),
+            last_server_message: Instant::now(),
         }
     }
 }
