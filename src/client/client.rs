@@ -15,7 +15,7 @@ use super::app::App;
 use super::event::{Event, EventHandler};
 use super::handlers::{handle_confirm_action, handle_key_events};
 use super::tui::Tui;
-use crate::common::client::connection::{read_server_messages, send_messages};
+use crate::common::client::connection::{read::read_server_messages, write::send_messages};
 use crate::common::client::state::RpsState;
 use crate::common::logging::configure_logging;
 use crate::common::message::UserState;

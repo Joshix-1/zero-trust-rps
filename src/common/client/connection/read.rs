@@ -1,11 +1,10 @@
 use thiserror::Error;
-use tokio::sync::mpsc::UnboundedReceiver;
 
-use crate::common::connection::{GetNextMessageError, Reader, WriteMessageError, Writer};
+use crate::common::connection::{GetNextMessageError, Reader};
 use crate::common::message::RoomState;
-use crate::common::message::{ClientMessage, ServerMessage};
+use crate::common::message::ServerMessage;
 
-use super::channel_sender::{AsyncChannelSender, SendError};
+use super::super::channel_sender::{AsyncChannelSender, SendError};
 
 pub enum SimplifiedServerMessage {
     NewRoomState(RoomState),
@@ -24,8 +23,8 @@ pub enum ReadMessagesError {
     ErrorFromServer(String),
 }
 
-pub async fn read_server_messages<Conn: Reader + Send>(
-    mut conn: Conn,
+pub async fn read_server_messages(
+    mut conn: impl Reader + Send,
     sender: impl AsyncChannelSender<SimplifiedServerMessage>,
 ) -> Result<(), ReadMessagesError> {
     use crate::common::message::ServerMessage::*;
@@ -46,23 +45,6 @@ pub async fn read_server_messages<Conn: Reader + Send>(
             }
             Error(string) => return Err(ReadMessagesError::ErrorFromServer(string)), // TODO: improve error handling!
         }
-    }
-
-    Ok(())
-}
-
-pub async fn send_messages<Conn: Writer + Send>(
-    mut conn: Conn,
-    mut receiver: UnboundedReceiver<ClientMessage>,
-) -> Result<(), WriteMessageError> {
-    log::debug!("send_messages on thread {:?}", std::thread::current().id());
-
-    while let Some(message) = receiver.recv().await {
-        log::trace!(
-            "Thread {:?} sending {message:?}",
-            std::thread::current().id()
-        );
-        conn.write_message(message).await?;
     }
 
     Ok(())

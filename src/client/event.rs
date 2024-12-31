@@ -4,7 +4,7 @@ use crossterm::event::{Event as CrosstermEvent, KeyEvent, MouseEvent};
 use futures::{FutureExt as _, StreamExt as _};
 use tokio::sync::mpsc;
 
-use crate::common::{client::connection::SimplifiedServerMessage, message::RoomState};
+use crate::common::{client::connection::read::SimplifiedServerMessage, message::RoomState};
 
 /// Terminal events.
 #[derive(Clone, Debug)]
