@@ -8,7 +8,7 @@ use tokio::sync::mpsc::{error::SendError, UnboundedSender};
 use tui_input::Input;
 
 use crate::common::{
-    client::state::{ClientState, RpsState},
+    client::state::{ClientStateView, RpsState},
     message::{ClientMessage, RpsData, UserState},
     result::DynResult,
 };
@@ -27,7 +27,8 @@ pub struct App {
     pub submit_error: Option<String>,
     pub pop_up: Option<Rect>,
 
-    pub client_state: Box<ClientState>,
+    pub curr_play: RpsData,
+    pub client_state: ClientStateView,
 
     pub timeout: Option<NonZeroU64>,
     pub expected_pong: Option<u8>,
@@ -52,6 +53,7 @@ impl App {
             input: Default::default(),
             client_state: Default::default(),
             expected_pong: None,
+            curr_play: RpsData::new([0; 20]).unwrap(),
         }
     }
 

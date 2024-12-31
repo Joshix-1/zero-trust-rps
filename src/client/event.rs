@@ -4,7 +4,7 @@ use crossterm::event::{Event as CrosstermEvent, KeyEvent, MouseEvent};
 use futures::{FutureExt as _, StreamExt as _};
 use tokio::sync::mpsc;
 
-use crate::common::{client::connection::read::SimplifiedServerMessage, message::RoomState};
+use crate::common::client::{connection::read::SimplifiedServerMessage, state::ClientStateView};
 
 /// Terminal events.
 #[derive(Clone, Debug)]
@@ -21,22 +21,28 @@ pub enum Event {
     /// Message from the server
     #[expect(clippy::enum_variant_names)]
     ServerEvent(ServerEvent),
+    // New client state
+    ClientStateUpdated(ClientStateView),
 }
 
 #[derive(Clone, Debug)]
 pub enum ServerEvent {
+    Other,
     Pong { c: u8 },
-    RoomUpdate { new_state: RoomState },
 }
 
 impl From<SimplifiedServerMessage> for Event {
     fn from(value: SimplifiedServerMessage) -> Self {
         Event::ServerEvent(match value {
-            SimplifiedServerMessage::NewRoomState(new_state) => {
-                ServerEvent::RoomUpdate { new_state }
-            }
+            SimplifiedServerMessage::NewRoomState(_) => ServerEvent::Other,
             SimplifiedServerMessage::Pong(c) => ServerEvent::Pong { c },
         })
+    }
+}
+
+impl From<ClientStateView> for Event {
+    fn from(value: ClientStateView) -> Self {
+        Event::ClientStateUpdated(value)
     }
 }
 

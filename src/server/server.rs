@@ -7,7 +7,7 @@ use tokio::task::{self, JoinHandle};
 
 use crate::common::connection::quic::QuicReader;
 use crate::common::ip_display::IpDisplay;
-use crate::common::logging::configure_logging;
+use crate::common::logging::config::configure_logging;
 use crate::common::message::UserState;
 use crate::common::result::DynResult;
 

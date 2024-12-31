@@ -4,7 +4,7 @@ use crate::{
         blake3::Blake3Hash as _,
         message::{ClientMessage, Hash, HashWithData, Round, RpsData},
         result::DynResult,
-        utils::{get_random_bytes, hash_users},
+        utils::hash_users,
     },
 };
 
@@ -76,7 +76,6 @@ pub async fn handle_confirm_action(app: &mut App) -> DynResult<()> {
             }
         }
         InRoom => {
-            app.client_state.secret = get_random_bytes();
             let max_len = app.input_max_length() as usize;
 
             let input_bytes = app.input.value().as_bytes();
@@ -91,7 +90,7 @@ pub async fn handle_confirm_action(app: &mut App) -> DynResult<()> {
                 let mut arr = [0u8; 20];
                 arr[..input_bytes.len()].copy_from_slice(input_bytes);
 
-                app.client_state.curr_play = RpsData::new(arr).expect(
+                app.curr_play = RpsData::new(arr).expect(
                     "should never fail as input_bytes has to be valid utf8 and can't be longer than allowed",
                 );
 
@@ -105,10 +104,7 @@ pub async fn handle_confirm_action(app: &mut App) -> DynResult<()> {
                     }
                 });
 
-                let hash = app
-                    .client_state
-                    .curr_play
-                    .hash_keyed(&app.client_state.secret, &round);
+                let hash = app.curr_play.hash_keyed(&app.client_state.secret, &round);
 
                 app.request(ClientMessage::Play {
                     value: Hash::B3sum(hash),
@@ -118,7 +114,7 @@ pub async fn handle_confirm_action(app: &mut App) -> DynResult<()> {
             }
         }
         Played => {
-            let hash = app.client_state.curr_play.hash_keyed(
+            let hash = app.curr_play.hash_keyed(
                 &app.client_state.secret,
                 app.client_state
                     .room
@@ -132,7 +128,7 @@ pub async fn handle_confirm_action(app: &mut App) -> DynResult<()> {
             app.request(ClientMessage::ConfirmPlay(HashWithData::B3sum {
                 hash,
                 key: app.client_state.secret,
-                data: app.client_state.curr_play,
+                data: app.curr_play,
             }))?;
         }
         Confirmed => app.request(ClientMessage::RoundFinished {

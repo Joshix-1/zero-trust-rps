@@ -4,9 +4,12 @@ use uuid::Uuid;
 
 use crate::common::{
     blake3::B3Key,
-    message::{HashWithData, RoomState, RpsData, UserState},
+    immutable::Immutable,
+    message::{HashWithData, RoomState, UserState},
     utils::get_random_bytes,
 };
+
+pub type ClientStateView = Box<Immutable<ClientState>>;
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 pub enum RpsState {
@@ -22,7 +25,6 @@ pub struct ClientState {
     pub state: RpsState,
 
     pub secret: B3Key,
-    pub curr_play: RpsData,
     pub room: Option<RoomState>,
     pub cache: HashMap<Uuid, UserState>,
 
@@ -35,7 +37,6 @@ impl Default for ClientState {
         ClientState {
             state: RpsState::BeforeRoom,
             secret: get_random_bytes(),
-            curr_play: RpsData::new([0; 20]).unwrap(),
             room: None,
             cache: HashMap::new(),
             old_plays: vec![],

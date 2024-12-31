@@ -4,8 +4,9 @@ use crate::common::connection::{GetNextMessageError, Reader};
 use crate::common::message::RoomState;
 use crate::common::message::ServerMessage;
 
-use super::super::channel_sender::{AsyncChannelSender, SendError};
+use super::super::channel::{AsyncChannelSender, SendError};
 
+#[derive(Debug)]
 pub enum SimplifiedServerMessage {
     NewRoomState(RoomState),
     Pong(u8),

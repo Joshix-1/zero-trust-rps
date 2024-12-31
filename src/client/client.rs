@@ -1,7 +1,6 @@
-use std::collections::HashSet;
 use std::io::{stderr, IsTerminal as _, Stdout};
 use std::pin::pin;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use crossterm::event::{KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use futures::pin_mut;
@@ -15,10 +14,8 @@ use super::app::App;
 use super::event::{Event, EventHandler};
 use super::handlers::{handle_confirm_action, handle_key_events};
 use super::tui::Tui;
-use crate::common::client::connection::{read::read_server_messages, write::send_messages};
-use crate::common::client::state::RpsState;
-use crate::common::logging::configure_logging;
-use crate::common::message::UserState;
+use crate::common::client::connection::conn::run_client;
+use crate::common::logging::config::configure_logging;
 use crate::common::result::DynResult;
 
 use super::ClientOptions;
@@ -43,14 +40,13 @@ pub async fn main(module: &'static str, options: &ClientOptions) -> DynResult<()
     let terminal = Terminal::new(backend)?;
     let events = EventHandler::new(Duration::from_millis(250));
 
-    let conn_fut = {
-        let events_sender = events.get_sender();
-
-        futures::future::select(
-            tokio::spawn(send_messages(writer, cmesg_recv)),
-            tokio::spawn(read_server_messages(reader, events_sender)),
-        )
-    };
+    let conn_fut = tokio::spawn(run_client(
+        writer,
+        reader,
+        events.get_sender(),
+        events.get_sender(),
+        cmesg_recv,
+    ));
 
     let mut tui = Tui::new(terminal, events);
     tui.init()?;
@@ -76,12 +72,7 @@ pub async fn main(module: &'static str, options: &ClientOptions) -> DynResult<()
 
     let _: () = match result {
         Left((res, _)) => res?,
-        Right((Left((res, _)), _)) => {
-            println!("Disconnected");
-            log::info!("Disconnected");
-            res??
-        }
-        Right((Right((res, _)), _)) => {
+        Right((res, _)) => {
             println!("Disconnected");
             log::info!("Disconnected");
             res??
@@ -122,160 +113,18 @@ async fn run_main_loop<B: Backend>(app: &mut App, tui: &mut Tui<B>) -> DynResult
             Event::Mouse(_) => {}
             Event::Resize(_, _) => {}
             Event::ServerEvent(evt) => {
-                app.client_state.last_server_message = Instant::now();
                 use super::event::ServerEvent::*;
                 match evt {
-                    RoomUpdate { new_state } => {
-                        if let Some(old_state) = &app.client_state.room {
-                            assert_eq!(new_state.id, old_state.id);
-                        }
-                        // TODO: validate the same state changes in the server
-                        let mut old_cache_keys = app
-                            .client_state
-                            .cache
-                            .keys()
-                            .copied()
-                            .collect::<HashSet<_>>();
-                        for user in &new_state.users {
-                            old_cache_keys.remove(&user.id);
-                            // TODO: Do not exit client on error!
-                            let id = user.id;
-                            match app.client_state.cache.get(&user.id) {
-                                None => match user.state {
-                                    InRoom => {
-                                        app.client_state.cache.insert(user.id, InRoom);
-                                    }
-                                    state => {
-                                        if app.client_state.room.is_some() {  // isn't first room update
-                                            Err(format!("user {id} joined game in state {state:?}"))?
-                                        } else {
-                                            app.client_state.cache.insert(user.id, state); // cache as it's the first room update
-                                        }
-                                    }
-                                },
-                                Some(InRoom) => match user.state {
-                                    InRoom => (),
-                                    Played(hash) => {
-                                        app.client_state.cache.insert(user.id, Played(hash));
-                                    }
-                                    Confirmed(_) => {
-                                        Err(format!("user {id} confirmed without playing before"))?
-                                    }
-                                },
-                                Some(Played(hash)) => match user.state {
-                                    InRoom => {
-                                        if new_state.round.is_some() {
-                                            Err(format!(
-                                                "user {id} switched to state InRoom without confirming {hash:?}"
-                                            ))?
-                                        } else {
-                                            // TODO: improve behaviour, is a bit weird
-                                            // Can be ok, other user in round probably left
-                                            app.client_state.cache.insert(user.id, InRoom);
-                                        }
-                                    },
-                                    Played(new_hash) => {
-                                        if *hash != new_hash {
-                                            Err(format!(
-                                                "user {id} changed hash from {hash:?} to {new_hash:?} without confirming"
-                                            ))?
-                                        }
-                                    },
-                                    Confirmed(hash_with_data) => {
-                                        if hash_with_data.as_hash() != *hash {
-                                            Err(format!(
-                                                "user {id} did not confirm {hash:?}, instead played: {hash_with_data:?}"
-                                            ))?
-                                        }
-                                        app.client_state.cache.insert(user.id, Confirmed(hash_with_data));
-                                        hash_with_data.verify(
-                                            new_state.round.as_ref().ok_or_else(
-                                                || format!("No current round while {id} confirmed")
-                                            )?
-                                        )?
-                                    },
-                                },
-                                Some(Confirmed(hash_with_data)) => {
-                                    match user.state {
-                                        InRoom => {
-                                            app.client_state.cache.insert(user.id, InRoom);
-                                        },
-                                        Played(hash) => Err(format!(
-                                            "user {id} played {hash:?} directly after confirming without being in room before"
-                                        ))?,
-                                        Confirmed(new_hash_with_data) => {
-                                            if *hash_with_data != new_hash_with_data {
-                                                Err(format!(
-                                                    "user {id} changed confirmation from {hash_with_data:?} to {new_hash_with_data:?}"
-                                                ))?
-                                            }
-                                        },
-                                    }
-                                },
-                            }
-                        }
-                        for key in old_cache_keys {
-                            app.client_state.cache.remove(&key);
-                        }
-                        if let Some(ref round) = new_state.round {
-                            round.validate()?;
-                        }
-
-                        let moves = new_state
-                            .users
-                            .iter()
-                            .filter_map(|user| {
-                                Some((
-                                    user.id,
-                                    match user.state {
-                                        UserState::Confirmed(data) => data,
-                                        _ => None?,
-                                    },
-                                ))
-                            })
-                            .collect::<Box<[_]>>();
-
-                        if let Some(room) = app.client_state.room.as_ref() {
-                            if let Some(round) = room.round.as_ref() {
-                                if round.users.len() == moves.len()
-                                    && app
-                                        .client_state
-                                        .old_plays
-                                        .last()
-                                        .is_none_or(|last| *last != moves)
-                                {
-                                    app.client_state.old_plays.push(moves);
-                                }
-                            }
-                        }
-
-                        let us = new_state
-                            .users
-                            .iter()
-                            .find(|user| user.id == app.client_state.user)
-                            .ok_or("we should be in the room we get updates from")?;
-
-                        use crate::common::message::UserState::*;
-                        let new_rps_state = match us.state {
-                            InRoom => RpsState::InRoom,
-                            Played(_) => RpsState::Played,
-                            Confirmed(data) => {
-                                assert_eq!(
-                                    data.get_data(),
-                                    app.client_state.curr_play.trim_end_matches('\0')
-                                );
-                                RpsState::Confirmed
-                            }
-                        };
-                        if app.client_state.state != new_rps_state {
-                            app.user_tried_to_change_state_already = false;
-                            app.client_state.state = new_rps_state;
-                        }
-
-                        app.client_state.room = Some(new_state);
-                    }
+                    Other => (),
                     Pong { c } => assert_eq!(app.expected_pong.take(), Some(c)),
                 }
+            }
+            Event::ClientStateUpdated(client_state) => {
+                if app.client_state.state != client_state.state {
+                    app.user_tried_to_change_state_already = false;
+                }
+
+                app.client_state = client_state;
             }
         }
     }

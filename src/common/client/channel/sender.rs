@@ -8,7 +8,7 @@ pub enum SendError {
     ChannelClosed,
 }
 
-pub trait AsyncChannelSender<T: Send> {
+pub trait AsyncChannelSender<T: Send>: Send {
     fn send(&self, value: T) -> impl Future<Output = Result<(), SendError>> + Send;
 }
 
@@ -16,7 +16,9 @@ impl<TFrom: Send, TTo: From<TFrom> + Debug + Send> AsyncChannelSender<TFrom>
     for UnboundedSender<TTo>
 {
     async fn send(&self, value: TFrom) -> Result<(), SendError> {
-        match UnboundedSender::<TTo>::send(self, value.into()) {
+        let value: TTo = value.into();
+        log::trace!("Sending {value:?} to channel");
+        match UnboundedSender::<TTo>::send(self, value) {
             Err(value) => {
                 log::debug!("Wanted send {:?} to channel, but {:?}", value.0, value);
                 Err(SendError::ChannelClosed)

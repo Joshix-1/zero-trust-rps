@@ -3,6 +3,7 @@ pub mod client;
 pub mod connection;
 pub mod constants;
 pub mod hex;
+pub mod immutable;
 pub mod ip_display;
 pub mod logging;
 pub mod message;
