@@ -1,4 +1,4 @@
-use std::fmt::Debug;
+use std::{fmt::Debug, future::Future};
 
 use tokio::sync::mpsc::UnboundedSender;
 
@@ -8,12 +8,14 @@ pub enum SendError {
     ChannelClosed,
 }
 
-pub trait ChannelSender<T> {
-    fn send(&self, value: T) -> Result<(), SendError>;
+pub trait AsyncChannelSender<T: Send> {
+    fn send(&self, value: T) -> impl Future<Output = Result<(), SendError>> + Send;
 }
 
-impl<TFrom, TTo: From<TFrom> + Debug> ChannelSender<TFrom> for UnboundedSender<TTo> {
-    fn send(&self, value: TFrom) -> Result<(), SendError> {
+impl<TFrom: Send, TTo: From<TFrom> + Debug + Send> AsyncChannelSender<TFrom>
+    for UnboundedSender<TTo>
+{
+    async fn send(&self, value: TFrom) -> Result<(), SendError> {
         match UnboundedSender::<TTo>::send(self, value.into()) {
             Err(value) => {
                 log::debug!("Wanted send {:?} to channel, but {:?}", value.0, value);

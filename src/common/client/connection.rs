@@ -5,7 +5,7 @@ use crate::common::connection::{GetNextMessageError, Reader, WriteMessageError, 
 use crate::common::message::RoomState;
 use crate::common::message::{ClientMessage, ServerMessage};
 
-use super::channel_sender::{ChannelSender, SendError};
+use super::channel_sender::{AsyncChannelSender, SendError};
 
 pub enum SimplifiedServerMessage {
     NewRoomState(RoomState),
@@ -26,7 +26,7 @@ pub enum ReadMessagesError {
 
 pub async fn read_server_messages<Conn: Reader + Send>(
     mut conn: Conn,
-    sender: impl ChannelSender<SimplifiedServerMessage>,
+    sender: impl AsyncChannelSender<SimplifiedServerMessage>,
 ) -> Result<(), ReadMessagesError> {
     use crate::common::message::ServerMessage::*;
     log::debug!(
@@ -38,9 +38,11 @@ pub async fn read_server_messages<Conn: Reader + Send>(
         match msg {
             Hello(_, _, _) => return Err(ReadMessagesError::UnexpectedServerMessage("hello")),
             // Ping { s } => tcp_sender.send(ClientMessage::Pong { s }).await?,
-            Pong { c } => sender.send(SimplifiedServerMessage::Pong(c))?,
+            Pong { c } => sender.send(SimplifiedServerMessage::Pong(c)).await?,
             RoomUpdate { new_state } => {
-                sender.send(SimplifiedServerMessage::NewRoomState(new_state))?
+                sender
+                    .send(SimplifiedServerMessage::NewRoomState(new_state))
+                    .await?
             }
             Error(string) => return Err(ReadMessagesError::ErrorFromServer(string)), // TODO: improve error handling!
         }
