@@ -8,12 +8,12 @@ pub trait AsyncChannelReceiver<T: Send>: Send {
 
 impl<TFrom: Send, TTo: From<TFrom> + Send> AsyncChannelReceiver<TTo> for UnboundedReceiver<TFrom> {
     async fn receive(&mut self) -> Option<TTo> {
-        self.recv().await.map(|value| value.into())
+        self.recv().await.map(Into::into)
     }
 }
 
 impl<TFrom: Send, TTo: From<TFrom> + Send> AsyncChannelReceiver<TTo> for Receiver<TFrom> {
     async fn receive(&mut self) -> Option<TTo> {
-        self.recv().await.map(|value| value.into())
+        self.recv().await.map(Into::into)
     }
 }
