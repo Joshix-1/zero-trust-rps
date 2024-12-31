@@ -27,7 +27,7 @@ pub struct App {
     pub submit_error: Option<String>,
     pub pop_up: Option<Rect>,
 
-    pub client_state: ClientState,
+    pub client_state: Box<ClientState>,
 
     pub timeout: Option<NonZeroU64>,
     pub expected_pong: Option<u8>,
