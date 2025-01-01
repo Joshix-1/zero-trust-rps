@@ -1,11 +1,19 @@
 use std::{fmt::Debug, future::Future};
 
+use tokio::sync::mpsc;
 use tokio::sync::mpsc::{Sender, UnboundedSender};
 
 #[derive(thiserror::Error, Debug)]
 pub enum SendError {
     #[error("Channel closed")]
     ChannelClosed,
+}
+
+impl<T: Debug> From<mpsc::error::SendError<T>> for SendError {
+    fn from(value: mpsc::error::SendError<T>) -> Self {
+        log::debug!("Tried to send {:?}, but {value}", value.0);
+        SendError::ChannelClosed
+    }
 }
 
 pub trait AsyncChannelSender<T: Send>: Send {
@@ -16,26 +24,12 @@ impl<TFrom: Send, TTo: From<TFrom> + Debug + Send> AsyncChannelSender<TFrom>
     for UnboundedSender<TTo>
 {
     async fn send(&self, value: TFrom) -> Result<(), SendError> {
-        let value: TTo = value.into();
-        log::trace!("Sending {value:?} to channel");
-        match UnboundedSender::<TTo>::send(self, value) {
-            Err(value) => {
-                log::debug!("Wanted send {:?} to channel, but {:?}", value.0, value);
-                Err(SendError::ChannelClosed)
-            }
-            Ok(()) => Ok(()),
-        }
+        Ok(UnboundedSender::<TTo>::send(self, value.into())?)
     }
 }
 
 impl<TFrom: Send, TTo: From<TFrom> + Debug + Send> AsyncChannelSender<TFrom> for Sender<TTo> {
     async fn send(&self, value: TFrom) -> Result<(), SendError> {
-        match Sender::<TTo>::send(self, value.into()).await {
-            Err(value) => {
-                log::debug!("Wanted send {:?} to channel, but {:?}", value.0, value);
-                Err(SendError::ChannelClosed)
-            }
-            Ok(()) => Ok(()),
-        }
+        Ok(Sender::<TTo>::send(self, value.into()).await?)
     }
 }

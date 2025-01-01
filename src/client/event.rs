@@ -28,14 +28,15 @@ pub enum Event {
 #[derive(Clone, Debug)]
 pub enum ServerEvent {
     Other,
-    Pong { c: u8 },
+    Error(String),
 }
 
 impl From<SimplifiedServerMessage> for Event {
     fn from(value: SimplifiedServerMessage) -> Self {
         Event::ServerEvent(match value {
             SimplifiedServerMessage::NewRoomState(_) => ServerEvent::Other,
-            SimplifiedServerMessage::Pong(c) => ServerEvent::Pong { c },
+            SimplifiedServerMessage::Pong(_) => ServerEvent::Other,
+            SimplifiedServerMessage::Error(error) => ServerEvent::Error(error),
         })
     }
 }

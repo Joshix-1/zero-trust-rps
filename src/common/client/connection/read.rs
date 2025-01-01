@@ -10,6 +10,7 @@ use super::super::channel::{AsyncChannelSender, SendError};
 pub enum SimplifiedServerMessage {
     NewRoomState(RoomState),
     Pong(u8),
+    Error(String),
 }
 
 #[derive(Error, Debug)]
@@ -20,8 +21,6 @@ pub enum ReadMessagesError {
     SendError(#[from] SendError),
     #[error("Got unexpected {} from server", .0)]
     UnexpectedServerMessage(&'static str),
-    #[error("Got error from server: {:?}", .0)]
-    ErrorFromServer(String),
 }
 
 pub async fn read_server_messages(
@@ -44,7 +43,7 @@ pub async fn read_server_messages(
                     .send(SimplifiedServerMessage::NewRoomState(new_state))
                     .await?
             }
-            Error(string) => return Err(ReadMessagesError::ErrorFromServer(string)), // TODO: improve error handling!
+            Error(string) => sender.send(SimplifiedServerMessage::Error(string)).await?,
         }
     }
 

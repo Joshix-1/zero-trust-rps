@@ -1,11 +1,11 @@
-use std::{collections::HashMap, time::Instant};
-
+use std::collections::HashMap;
+use tokio::time::Instant;
 use uuid::Uuid;
 
 use crate::common::{
     blake3::B3Key,
     immutable::Immutable,
-    message::{HashWithData, RoomState, UserState},
+    message::{HashWithData, RoomState, RpsData, UserState},
     utils::get_random_bytes,
 };
 
@@ -26,10 +26,14 @@ pub struct ClientState {
 
     pub secret: B3Key,
     pub room: Option<RoomState>,
-    pub cache: HashMap<Uuid, UserState>,
+    pub cache: HashMap<Uuid, UserState>, // TOOD: can probably be removed
 
-    pub old_plays: Vec<Box<[(Uuid, HashWithData)]>>,
+    pub timed_out: bool,
+
+    pub old_plays: Vec<Box<[(Uuid, HashWithData)]>>, // TODO: MOVE TO APP, do not want memory leak on server
     pub last_server_message: Instant,
+
+    pub last_play: Option<RpsData>,
 }
 
 impl Default for ClientState {
@@ -42,6 +46,8 @@ impl Default for ClientState {
             old_plays: vec![],
             user: Uuid::from_bytes(get_random_bytes()),
             last_server_message: Instant::now(),
+            last_play: None,
+            timed_out: false,
         }
     }
 }

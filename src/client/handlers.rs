@@ -1,11 +1,6 @@
 use crate::{
     client::ui::MIN_ROOM_CODE_LEN,
-    common::{
-        blake3::Blake3Hash as _,
-        message::{ClientMessage, Hash, HashWithData, Round, RpsData},
-        result::DynResult,
-        utils::hash_users,
-    },
+    common::{client::simple_move::SimpleUserMove, message::RpsData, result::DynResult},
 };
 
 use super::app::App;
@@ -65,10 +60,7 @@ pub async fn handle_confirm_action(app: &mut App) -> DynResult<()> {
             } else {
                 match app.input.value().parse() {
                     Ok(room_id) => {
-                        app.request(ClientMessage::Join {
-                            user: app.client_state.user,
-                            room_id,
-                        })?;
+                        app.do_move(SimpleUserMove::JoinRoom(room_id))?;
                         app.input.reset();
                     }
                     Err(err) => app.submit_error = Some(err.to_string()),
@@ -90,58 +82,19 @@ pub async fn handle_confirm_action(app: &mut App) -> DynResult<()> {
                 let mut arr = [0u8; 20];
                 arr[..input_bytes.len()].copy_from_slice(input_bytes);
 
-                app.curr_play = RpsData::new(arr).expect(
+                let data = RpsData::new(arr).expect(
                     "should never fail as input_bytes has to be valid utf8 and can't be longer than allowed",
                 );
-
-                let room = app.client_state.room.as_ref().expect("state is InRoom");
-
-                let round = room.round.clone().unwrap_or_else(|| {
-                    let users: Box<[_]> = room.users.iter().map(|u| u.id).collect();
-                    Round {
-                        round_id: hash_users(users.iter().copied()),
-                        users,
-                    }
-                });
-
-                let hash = app.curr_play.hash_keyed(&app.client_state.secret, &round);
-
-                app.request(ClientMessage::Play {
-                    value: Hash::B3sum(hash),
-                    round,
-                })?;
+                app.do_move(SimpleUserMove::Play(data))?;
                 app.input.reset();
             }
         }
         Played => {
-            let hash = app.curr_play.hash_keyed(
-                &app.client_state.secret,
-                app.client_state
-                    .room
-                    .as_ref()
-                    .expect("room")
-                    .round
-                    .as_ref()
-                    .expect("round"),
-            );
-
-            app.request(ClientMessage::ConfirmPlay(HashWithData::B3sum {
-                hash,
-                key: app.client_state.secret,
-                data: app.curr_play,
-            }))?;
+            app.do_move(SimpleUserMove::ConfirmPlay)?;
         }
-        Confirmed => app.request(ClientMessage::RoundFinished {
-            round_id: app
-                .client_state
-                .room
-                .as_ref()
-                .expect("room")
-                .round
-                .as_ref()
-                .expect("round")
-                .round_id,
-        })?,
+        Confirmed => {
+            app.do_move(SimpleUserMove::BackToRoom)?;
+        }
     };
 
     if app.submit_error.is_none() {

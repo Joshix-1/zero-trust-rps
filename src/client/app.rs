@@ -1,16 +1,14 @@
-use std::{
-    num::NonZeroU64,
-    time::{Duration, Instant},
-};
-
 use ratatui::layout::Rect;
-use tokio::sync::mpsc::{error::SendError, UnboundedSender};
+use tokio::sync::mpsc::UnboundedSender;
 use tui_input::Input;
 
 use crate::common::{
-    client::state::{ClientStateView, RpsState},
-    message::{ClientMessage, RpsData, UserState},
-    result::DynResult,
+    client::{
+        channel::SendError,
+        simple_move::SimpleUserMove,
+        state::{ClientStateView, RpsState},
+    },
+    message::{RpsData, UserState},
 };
 
 use super::ClientOptions;
@@ -27,64 +25,39 @@ pub struct App {
     pub submit_error: Option<String>,
     pub pop_up: Option<Rect>,
 
-    pub curr_play: RpsData,
     pub client_state: ClientStateView,
-
-    pub timeout: Option<NonZeroU64>,
-    pub expected_pong: Option<u8>,
 
     pub confirm_button: Option<Rect>,
 
-    cmesg_send: UnboundedSender<ClientMessage>,
+    umove_send: UnboundedSender<SimpleUserMove>,
 }
 
 impl App {
     /// Constructs a new instance of [`App`].
-    pub fn new(cmesg_send: UnboundedSender<ClientMessage>, opts: &ClientOptions) -> Self {
+    pub fn new(umove_send: UnboundedSender<SimpleUserMove>, opts: &ClientOptions) -> Self {
         Self {
             running: true,
-            cmesg_send,
             user_tried_to_change_state_already: false,
             hide_inputs: opts.hide_inputs,
-            timeout: opts.get_timeout(),
             confirm_button: None,
             submit_error: None,
             pop_up: None,
             input: Default::default(),
             client_state: Default::default(),
-            expected_pong: None,
-            curr_play: RpsData::new([0; 20]).unwrap(),
+            umove_send,
         }
     }
 
     /// Handles the tick event of the terminal.
-    pub async fn tick(&mut self) -> DynResult<()> {
-        if let Some(timeout) = self.timeout {
-            let since_last_server_msg =
-                Instant::now().duration_since(self.client_state.last_server_message);
-            if since_last_server_msg > Duration::from_secs(timeout.into()) {
-                // TODO: maybe show that you are offline
-                Err(format!("No server message for the last {timeout} secs."))?;
-            } else if self.expected_pong.is_none()
-                && since_last_server_msg > Duration::from_secs(timeout.get() / 2)
-            {
-                self.expected_pong = Some(rand::random());
-                self.request(ClientMessage::Ping {
-                    c: self.expected_pong.unwrap(),
-                })?;
-            }
-        }
-
-        Ok(())
-    }
+    pub fn tick(&mut self) {}
 
     /// Set running to false to quit the application.
     pub fn quit(&mut self) {
         self.running = false;
     }
 
-    pub fn request(&self, msg: ClientMessage) -> Result<(), Box<SendError<ClientMessage>>> {
-        Ok(self.cmesg_send.send(msg)?)
+    pub fn do_move(&self, umove: SimpleUserMove) -> Result<(), SendError> {
+        Ok(self.umove_send.send(umove)?)
     }
 
     pub fn text_input_allowed(&self) -> bool {

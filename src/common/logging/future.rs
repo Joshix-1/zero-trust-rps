@@ -1,7 +1,7 @@
 #[macro_export]
 macro_rules! log_result {
     ($expression:expr) => {
-        async {
+        async move {
             const NAME: &str = stringify!($expression).trim_ascii();
             match ($expression).await {
                 Ok(value) => {

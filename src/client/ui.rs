@@ -74,6 +74,11 @@ pub fn render(app: &mut App, frame: &mut Frame) {
         } else {
             ""
         }),
+        Span::raw(if app.client_state.timed_out {
+            " OFFLINE"
+        } else {
+            ""
+        }),
     ];
     let mut text = Text::from(Line::from(msg));
     text.push_line(Line::from(vec![

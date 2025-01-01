@@ -12,6 +12,7 @@ pub enum GetNextMessageError {
 }
 
 pub trait Reader: Send {
+    /// Probably not cancel-safe!
     fn get_next_message<T: DeserializeOwned + Send>(
         &mut self,
     ) -> impl Future<Output = Result<Option<T>, GetNextMessageError>> + Send;

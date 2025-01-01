@@ -30,10 +30,10 @@ pub async fn main(module: &'static str, options: &ClientOptions) -> DynResult<()
 
     let (connection, writer, reader) = super::init::initialize_connection(options).await?;
 
-    let (cmsg_send, cmesg_recv) = unbounded_channel();
+    let (umove_send, umove_recv) = unbounded_channel();
 
     // Create an application.
-    let mut app = pin!(App::new(cmsg_send, options));
+    let mut app = pin!(App::new(umove_send, options));
 
     // Initialize the terminal user interface.
     let backend = CrosstermBackend::new(std::io::stdout());
@@ -41,11 +41,12 @@ pub async fn main(module: &'static str, options: &ClientOptions) -> DynResult<()
     let events = EventHandler::new(Duration::from_millis(250));
 
     let conn_fut = tokio::spawn(run_client(
+        options.get_timeout(),
         writer,
         reader,
         events.get_sender(),
         events.get_sender(),
-        cmesg_recv,
+        umove_recv,
     ));
 
     let mut tui = Tui::new(terminal, events);
@@ -71,7 +72,13 @@ pub async fn main(module: &'static str, options: &ClientOptions) -> DynResult<()
     use futures::future::Either::*;
 
     let _: () = match result {
-        Left((res, _)) => res?,
+        Left((res, _)) => match res {
+            Ok(()) => (),
+            Err(err) => {
+                println!("{err}");
+                Err(err)?;
+            }
+        },
         Right((res, _)) => {
             println!("Disconnected");
             log::info!("Disconnected");
@@ -91,7 +98,7 @@ async fn run_main_loop<B: Backend>(app: &mut App, tui: &mut Tui<B>) -> DynResult
         tui.draw(app)?;
         // Handle events.
         match tui.events.next().await.ok_or("Events channel closed")? {
-            Event::Tick => app.tick().await?,
+            Event::Tick => app.tick(),
             Event::Key(key_event) => handle_key_events(key_event, app).await?,
             Event::Mouse(MouseEvent {
                 kind: MouseEventKind::Up(MouseButton::Left),
@@ -116,12 +123,22 @@ async fn run_main_loop<B: Backend>(app: &mut App, tui: &mut Tui<B>) -> DynResult
                 use super::event::ServerEvent::*;
                 match evt {
                     Other => (),
-                    Pong { c } => assert_eq!(app.expected_pong.take(), Some(c)),
+                    Error(error) => {
+                        if let Some(old) = app.submit_error.as_mut() {
+                            old.push('\n');
+                            old.push_str(&error);
+                        } else {
+                            app.submit_error = Some(error);
+                        }
+                    }
                 }
             }
             Event::ClientStateUpdated(client_state) => {
                 if app.client_state.state != client_state.state {
                     app.user_tried_to_change_state_already = false;
+                }
+                if client_state.timed_out {
+                    return Err("Timed out!".into());
                 }
 
                 app.client_state = client_state;
