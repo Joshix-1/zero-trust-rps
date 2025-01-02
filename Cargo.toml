@@ -24,13 +24,7 @@ required-features = ["client"]
 
 [features]
 default = ["client"]
-client = [
-    "ratatui",
-    "quinn/platform-verifier",
-    "rustls-native-certs",
-    "tui-input",
-    "crossterm",
-]
+client = ["ratatui", "tui-input", "crossterm"]
 
 [profile.release]
 codegen-units = 1
@@ -61,10 +55,11 @@ shadow-rs = "0.36.0"
 quinn = { version = "0.11.6", default-features = false, features = [
     "runtime-tokio",
     "rustls-aws-lc-rs",
+    "platform-verifier",
 ] }
 rustls-pki-types = { version = "1.10.1", features = ["std"] }
 bytes = "1.9.0"
-rustls-native-certs = { version = "*", optional = true }
+rustls-native-certs = { version = "*" }
 stderrlog = { version = "0.6.0", default-features = false, features = [
     "timestamps",
 ] }
