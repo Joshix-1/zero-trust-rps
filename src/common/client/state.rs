@@ -30,7 +30,7 @@ pub struct ClientState {
 
     pub timed_out: bool,
 
-    pub old_plays: Vec<Box<[(Uuid, HashWithData)]>>, // TODO: MOVE TO APP, do not want memory leak on server
+    pub current_plays: Option<Box<[(Uuid, HashWithData)]>>,
     pub last_server_message: Instant,
 
     pub last_play: Option<RpsData>,
@@ -43,7 +43,7 @@ impl Default for ClientState {
             secret: get_random_bytes(),
             room: None,
             cache: HashMap::new(),
-            old_plays: vec![],
+            current_plays: None,
             user: Uuid::from_bytes(get_random_bytes()),
             last_server_message: Instant::now(),
             last_play: None,

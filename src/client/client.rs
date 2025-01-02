@@ -138,11 +138,16 @@ async fn run_main_loop<B: Backend>(app: &mut App, tui: &mut Tui<B>) -> DynResult
                 }
             }
             Event::ClientStateUpdated(client_state) => {
+                if client_state.timed_out {
+                    return Err("Timed out!".into());
+                }
                 if app.client_state.state != client_state.state {
                     app.user_tried_to_change_state_already = false;
                 }
-                if client_state.timed_out {
-                    return Err("Timed out!".into());
+                if app.client_state.current_plays != client_state.current_plays {
+                    if let Some(curr_play) = client_state.current_plays.as_ref() {
+                        app.old_plays.push(curr_play.clone());
+                    }
                 }
 
                 app.client_state = client_state;

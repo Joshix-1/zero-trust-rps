@@ -1,6 +1,7 @@
 use ratatui::layout::Rect;
 use tokio::sync::mpsc::UnboundedSender;
 use tui_input::Input;
+use uuid::Uuid;
 
 use crate::common::{
     client::{
@@ -8,7 +9,7 @@ use crate::common::{
         simple_move::SimpleUserMove,
         state::{ClientStateView, RpsState},
     },
-    message::{RpsData, UserState},
+    message::{HashWithData, RpsData, UserState},
 };
 
 use super::ClientOptions;
@@ -26,6 +27,7 @@ pub struct App {
     pub pop_up: Option<Rect>,
 
     pub client_state: ClientStateView,
+    pub old_plays: Vec<Box<[(Uuid, HashWithData)]>>,
 
     pub confirm_button: Option<Rect>,
 
@@ -44,6 +46,7 @@ impl App {
             pop_up: None,
             input: Default::default(),
             client_state: Default::default(),
+            old_plays: vec![],
             umove_send,
         }
     }

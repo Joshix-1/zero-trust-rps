@@ -116,12 +116,11 @@ pub(super) fn handle_new_room_state(
         })
         .collect::<Box<[_]>>();
 
+    state.current_plays = None;
     if let Some(room) = state.room.as_ref() {
         if let Some(round) = room.round.as_ref() {
-            if round.users.len() == moves.len()
-                && state.old_plays.last().is_none_or(|last| *last != moves)
-            {
-                state.old_plays.push(moves);
+            if round.users.len() == moves.len() {
+                state.current_plays = Some(moves);
             }
         }
     }

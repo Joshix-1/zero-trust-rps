@@ -232,8 +232,7 @@ pub fn render(app: &mut App, frame: &mut Frame) {
     frame.render_widget(messages, chunks[2]);
 
     let old_plays = List::new(
-        app.client_state
-            .old_plays
+        app.old_plays
             .iter()
             .enumerate()
             .rev()
