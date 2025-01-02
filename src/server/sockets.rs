@@ -4,6 +4,7 @@ use quinn::{default_runtime, Endpoint, EndpointConfig, ServerConfig};
 use rustls_pki_types::{pem::PemObject, CertificateDer, PrivateKeyDer};
 
 use crate::common::{
+    connection::get_default_transport_config,
     constants::{LOCALHOST4, LOCALHOST6, ZERO_ADDR4, ZERO_ADDR6},
     result::DynResult,
     tls_debug::get_localhost_keys,
@@ -46,7 +47,9 @@ pub async fn listen(options: &ServerOptions) -> DynResult<Vec<Endpoint>> {
     };
 
     let (cert_chain, key) = read_certs_from_file(options)?;
-    let server_config = ServerConfig::with_single_cert(cert_chain, key)?;
+    let mut server_config = ServerConfig::with_single_cert(cert_chain, key)?;
+
+    server_config.transport_config(get_default_transport_config());
 
     let mut endpoints = vec![];
     let mut udp_err: Option<std::io::Error> = None;
@@ -64,6 +67,7 @@ pub async fn listen(options: &ServerOptions) -> DynResult<Vec<Endpoint>> {
             Err(err) => udp_err = Some(err),
         }
     }
+
     if endpoints.is_empty() {
         match udp_err {
             Some(err) => Err(err.into()),

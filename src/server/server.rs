@@ -1,10 +1,13 @@
 use futures::future::join_all;
 use quinn::{Endpoint, SendStream, VarInt};
 use std::collections::HashMap;
+use std::net::SocketAddr;
 use std::sync::Arc;
 use tokio::sync::Mutex;
 use tokio::task::{self, JoinHandle};
 
+use crate::common::client::bot::run_bot;
+use crate::common::client::init_crypto_provider;
 use crate::common::connection::quic::QuicReader;
 use crate::common::ip_display::IpDisplay;
 use crate::common::logging::config::configure_logging;
@@ -22,6 +25,8 @@ pub async fn main(module: &'static str, options: &ServerOptions) -> DynResult<()
     let streams = Arc::new(Mutex::new(HashMap::new()));
     let rooms = Arc::new(Mutex::new(HashMap::new()));
 
+    let mut local_addrs: Vec<SocketAddr> = vec![];
+
     let futures = super::sockets::listen(options)
         .await?
         .into_iter()
@@ -34,9 +39,27 @@ pub async fn main(module: &'static str, options: &ServerOptions) -> DynResult<()
                     .unwrap_or_else(|err| format!("{err:?}")),
                 options.domain
             );
+            if let Ok(addr) = endpoint.local_addr() {
+                local_addrs.push(addr);
+            }
             handle_endpoint(endpoint, streams.clone(), rooms.clone())
         })
         .collect::<Vec<_>>();
+
+    if let Some(addr) = local_addrs.into_iter().next() {
+        if !options.bots.is_empty() {
+            init_crypto_provider();
+            for (id, bot) in options.bots.iter().enumerate() {
+                tokio::spawn(run_bot(
+                    id,
+                    *bot,
+                    options.domain.clone(),
+                    addr.port(),
+                    Some(addr.ip()),
+                ));
+            }
+        }
+    }
 
     join_all(futures).await;
 

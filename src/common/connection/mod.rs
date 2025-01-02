@@ -10,8 +10,8 @@ use std::{
 
 use futures::future::select_ok;
 use quinn::{
-    rustls::{self, crypto::aws_lc_rs::default_provider, RootCertStore},
-    ClientConfig, ConnectError, Connection, ConnectionError, Endpoint,
+    rustls::{self, RootCertStore},
+    ClientConfig, ConnectError, Connection, ConnectionError, Endpoint, TransportConfig,
 };
 pub use reader::*;
 pub use writer::*;
@@ -24,10 +24,20 @@ use crate::common::{
 
 use super::dns::DomainResolveError;
 
+pub fn get_default_transport_config() -> Arc<TransportConfig> {
+    let mut config = TransportConfig::default();
+    config.keep_alive_interval(Some(Duration::from_secs(10)));
+    config.max_idle_timeout(Some(
+        Duration::from_secs(31)
+            .try_into()
+            .expect("hard-coded shouldn't panic"),
+    ));
+
+    config.into()
+}
+
 #[derive(thiserror::Error, Debug)]
 pub enum CreateQuicConnectionError {
-    #[error("Failed to set default crypto provider")]
-    FailedToSetDefaultCryptoProvider,
     #[error("RustlsError {:?}", .0)]
     RustlsError(#[from] rustls::Error),
     #[error("Could not resolve domain: {:?}", .0)]
@@ -47,11 +57,7 @@ pub async fn create_quic_connection(
     port: u16,
     ip_addr: Option<IpAddr>,
 ) -> Result<Connection, CreateQuicConnectionError> {
-    default_provider()
-        .install_default()
-        .map_err(|_| CreateQuicConnectionError::FailedToSetDefaultCryptoProvider)?;
-
-    let client_config = if domain == LOCALHOST {
+    let mut client_config = if domain == LOCALHOST {
         let mut certs = RootCertStore::empty();
         certs.add(get_public_key())?;
         ClientConfig::with_root_certificates(Arc::new(certs))?
@@ -63,6 +69,8 @@ pub async fn create_quic_connection(
     } else {
         ClientConfig::with_platform_verifier()
     };
+
+    client_config.transport_config(get_default_transport_config());
 
     enum Error {
         Fatal1(std::io::Error),

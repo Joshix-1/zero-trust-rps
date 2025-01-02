@@ -15,12 +15,14 @@ use super::event::{Event, EventHandler};
 use super::handlers::{handle_confirm_action, handle_key_events};
 use super::tui::Tui;
 use crate::common::client::connection::conn::run_client;
+use crate::common::client::init_crypto_provider;
 use crate::common::logging::config::configure_logging;
 use crate::common::result::DynResult;
 
 use super::ClientOptions;
 
 pub async fn main(module: &'static str, options: &ClientOptions) -> DynResult<()> {
+    init_crypto_provider();
     // TODO: if bot
     // configure_logging(module)?;
     // tokio::spawn(run_bot(1, options.domain.clone(), options.port, options.ip));

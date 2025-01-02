@@ -2,7 +2,10 @@ use std::path::PathBuf;
 
 use crate::{
     cli_utils::CLAP_LONG_VERSION,
-    common::constants::{DEFAULT_PORT, LOCALHOST},
+    common::{
+        constants::{DEFAULT_PORT, LOCALHOST},
+        message::RoomId,
+    },
 };
 use clap::Parser;
 
@@ -21,4 +24,6 @@ pub struct ServerOptions {
     pub public_pem: Option<PathBuf>,
     #[arg(long, requires("public_pem"))]
     pub private_pem: Option<PathBuf>,
+    #[arg(long)]
+    pub bots: Vec<RoomId>,
 }
