@@ -29,6 +29,7 @@ use super::{
 const INTERNAL_CHANNEL_BUF_SIZE: usize = 1;
 
 #[derive(thiserror::Error, Debug)]
+#[allow(clippy::enum_variant_names)]
 pub enum RunClientError {
     #[error("{:?}", .0)]
     WriteError(#[from] WriteMessageError),
@@ -69,6 +70,7 @@ pub async fn run_client(
 }
 
 #[derive(thiserror::Error, Debug)]
+#[allow(clippy::enum_variant_names)]
 pub enum ManageStateError {
     #[error("Failed to send to channel: {:?}", .0)]
     SendError(#[from] SendError),

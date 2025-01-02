@@ -37,6 +37,7 @@ pub fn get_default_transport_config() -> Arc<TransportConfig> {
 }
 
 #[derive(thiserror::Error, Debug)]
+#[allow(clippy::enum_variant_names)]
 pub enum CreateQuicConnectionError {
     #[error("RustlsError {:?}", .0)]
     RustlsError(#[from] rustls::Error),

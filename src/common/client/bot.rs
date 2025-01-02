@@ -1,7 +1,7 @@
 use std::{net::IpAddr, time::Duration};
 
 use quinn::VarInt;
-use rand::Rng;
+use rand::{thread_rng, Rng};
 use tokio::{
     sync::mpsc::{error::SendError, unbounded_channel},
     task::JoinError,
@@ -18,9 +18,10 @@ use super::{
         init::initialize_connection,
     },
     simple_move::SimpleUserMove,
-    state::ClientStateView,
+    state::{ClientStateView, RpsState},
 };
 
+#[allow(unused)]
 const RPS_CHOICES: [RpsData; 3] = unsafe {
     [
         RpsData::new_unchecked([
@@ -42,6 +43,7 @@ pub enum RunBotError {
     #[error("Could not send over channel: {:?}", .0)]
     ChannelSendError(#[from] SendError<SimpleUserMove>),
     #[error("Failed to initialize Connection: {}", .0)]
+    #[allow(unused)]
     InitError(String),
     #[error("Error while running: {:?}", .0)]
     RunClientError(#[from] RunClientError),
@@ -49,6 +51,7 @@ pub enum RunBotError {
     TokioError(#[from] JoinError),
 }
 
+#[allow(dead_code)]
 pub async fn run_bot(
     id: usize,
     room_id: RoomId,
@@ -86,11 +89,26 @@ async fn _run_bot(
 
     let jh = tokio::spawn(run_client(None, writer, reader, (), state_send, umove_recv));
 
+    let mut last_state = RpsState::BeforeRoom;
+    let mut requested_state_change = false;
+
     while let Some(state) = state_recv.recv().await {
-        tokio::time::sleep(Duration::from_millis(500)).await;
+        if state.state != last_state {
+            requested_state_change = false;
+            last_state = state.state;
+        } else {
+            let duration = Duration::from_millis(thread_rng().gen_range(500..900));
+            tokio::time::sleep(duration).await;
+        }
+        if requested_state_change {
+            continue;
+        }
         use super::state::RpsState::*;
         match state.state {
-            BeforeRoom => umove_send.send(SimpleUserMove::JoinRoom(room_id))?,
+            BeforeRoom => {
+                requested_state_change = true;
+                umove_send.send(SimpleUserMove::JoinRoom(room_id))?
+            }
             InRoom => {
                 if let Some(room) = state.room.as_ref() {
                     if let Some(round) = room.round.as_ref() {
@@ -100,11 +118,13 @@ async fn _run_bot(
                             .filter(|u| round.users.contains(&u.id))
                             .all(|u| matches!(u.state, UserState::InRoom | UserState::Played(_)))
                         {
+                            requested_state_change = true;
                             umove_send.send(SimpleUserMove::Play(
                                 RPS_CHOICES[rand::thread_rng().gen_range(0..RPS_CHOICES.len())],
                             ))?
                         }
                     } else if room.users.len() > 1 {
+                        requested_state_change = true;
                         umove_send.send(SimpleUserMove::Play(
                             RPS_CHOICES[rand::thread_rng().gen_range(0..RPS_CHOICES.len())],
                         ))?
@@ -122,6 +142,7 @@ async fn _run_bot(
                                 matches!(u.state, UserState::Played(_) | UserState::Confirmed(_))
                             })
                         {
+                            requested_state_change = true;
                             umove_send.send(SimpleUserMove::ConfirmPlay)?
                         }
                     }
@@ -136,6 +157,7 @@ async fn _run_bot(
                             .filter(|u| round.users.contains(&u.id))
                             .all(|u| matches!(u.state, UserState::InRoom | UserState::Confirmed(_)))
                         {
+                            requested_state_change = true;
                             umove_send.send(SimpleUserMove::BackToRoom)?
                         }
                     }

@@ -10,6 +10,7 @@ use super::super::channel::{AsyncChannelSender, SendError};
 pub enum SimplifiedServerMessage {
     NewRoomState(RoomState),
     Pong(u8),
+    #[allow(unused)]
     Error(String),
 }
 
