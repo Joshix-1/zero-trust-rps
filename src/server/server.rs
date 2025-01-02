@@ -1,7 +1,7 @@
 use futures::future::join_all;
 use quinn::{Endpoint, SendStream, VarInt};
 use std::collections::HashMap;
-use std::net::SocketAddr;
+use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
 use tokio::sync::Mutex;
 use tokio::task::{self, JoinHandle};
@@ -9,6 +9,7 @@ use tokio::task::{self, JoinHandle};
 use crate::common::client::bot::run_bot;
 use crate::common::client::init_crypto_provider;
 use crate::common::connection::quic::QuicReader;
+use crate::common::constants::{LOCALHOST4, LOCALHOST6};
 use crate::common::ip_display::IpDisplay;
 use crate::common::logging::config::configure_logging;
 use crate::common::message::UserState;
@@ -47,16 +48,14 @@ pub async fn main(module: &'static str, options: &ServerOptions) -> DynResult<()
         .collect::<Vec<_>>();
 
     if let Some(addr) = local_addrs.into_iter().next() {
+        let ip = Some(match addr.ip() {
+            IpAddr::V4(_) => LOCALHOST4,
+            IpAddr::V6(_) => LOCALHOST6,
+        });
         if !options.bots.is_empty() {
             init_crypto_provider();
             for (id, bot) in options.bots.iter().enumerate() {
-                tokio::spawn(run_bot(
-                    id,
-                    *bot,
-                    options.domain.clone(),
-                    addr.port(),
-                    Some(addr.ip()),
-                ));
+                tokio::spawn(run_bot(id, *bot, options.domain.clone(), addr.port(), ip));
             }
         }
     }
