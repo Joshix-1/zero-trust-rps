@@ -40,6 +40,7 @@ pub enum RunClientError {
     TokioError(#[from] tokio::task::JoinError),
 }
 
+#[inline]
 pub async fn run_client(
     timout: Option<NonZeroU64>,
     writer: impl Writer + 'static,

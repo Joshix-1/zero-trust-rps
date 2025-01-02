@@ -33,3 +33,9 @@ impl<TFrom: Send, TTo: From<TFrom> + Debug + Send> AsyncChannelSender<TFrom> for
         Ok(Sender::<TTo>::send(self, value.into()).await?)
     }
 }
+
+impl<T: Send> AsyncChannelSender<T> for () {
+    async fn send(&self, _: T) -> Result<(), SendError> {
+        Ok(())
+    }
+}

@@ -1,4 +1,4 @@
-use std::future::Future;
+use std::{future::Future, time::Duration};
 
 use tokio::sync::mpsc::{Receiver, UnboundedReceiver};
 
@@ -15,5 +15,12 @@ impl<TFrom: Send, TTo: From<TFrom> + Send> AsyncChannelReceiver<TTo> for Unbound
 impl<TFrom: Send, TTo: From<TFrom> + Send> AsyncChannelReceiver<TTo> for Receiver<TFrom> {
     async fn receive(&mut self) -> Option<TTo> {
         self.recv().await.map(Into::into)
+    }
+}
+
+impl<T: Send> AsyncChannelReceiver<T> for () {
+    async fn receive(&mut self) -> Option<T> {
+        tokio::time::sleep(Duration::MAX).await;
+        None
     }
 }

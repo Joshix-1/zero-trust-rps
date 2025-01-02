@@ -2,6 +2,7 @@ pub mod blake3;
 pub mod client;
 pub mod connection;
 pub mod constants;
+pub mod dns;
 pub mod hex;
 pub mod immutable;
 pub mod ip_display;

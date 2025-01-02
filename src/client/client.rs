@@ -21,6 +21,10 @@ use crate::common::result::DynResult;
 use super::ClientOptions;
 
 pub async fn main(module: &'static str, options: &ClientOptions) -> DynResult<()> {
+    // TODO: if bot
+    // configure_logging(module)?;
+    // tokio::spawn(run_bot(1, options.domain.clone(), options.port, options.ip));
+
     if !stderr().is_terminal() {
         configure_logging(module)?;
     } else {
