@@ -1,16 +1,13 @@
-use std::{net::IpAddr, time::Duration};
+use std::time::Duration;
 
-use quinn::VarInt;
+use quinn::{Connection, VarInt};
 use rand::{thread_rng, Rng};
 use tokio::{
     sync::mpsc::{error::SendError, unbounded_channel},
     task::JoinError,
 };
 
-use crate::common::{
-    connection::{create_quic_connection, CreateQuicConnectionError},
-    message::{RoomId, RpsData, UserState},
-};
+use crate::common::message::{RoomId, RpsData, UserState};
 
 use super::{
     connection::{
@@ -37,9 +34,8 @@ const RPS_CHOICES: [RpsData; 3] = unsafe {
 };
 
 #[derive(thiserror::Error, Debug)]
+#[allow(clippy::enum_variant_names)]
 pub enum RunBotError {
-    #[error("Failed to connect: {:?}", .0)]
-    ConnFailure(#[from] CreateQuicConnectionError),
     #[error("Could not send over channel: {:?}", .0)]
     ChannelSendError(#[from] SendError<SimpleUserMove>),
     #[error("Failed to initialize Connection: {}", .0)]
@@ -54,13 +50,13 @@ pub enum RunBotError {
 #[allow(dead_code)]
 pub async fn run_bot(
     id: usize,
+    connection: Connection,
     room_id: RoomId,
     domain: String,
     port: u16,
-    ip: Option<IpAddr>,
 ) -> Result<(), RunBotError> {
-    log::info!("Run bot {id} for room {room_id}, connect to {domain}:{port} with ip {ip:?}");
-    match _run_bot(room_id, domain.as_str(), port, ip).await {
+    log::info!("Run bot {id} for room {room_id}, connect to {domain}:{port} ({connection:?})");
+    match _run_bot(connection, room_id, domain.as_str(), port).await {
         Ok(()) => {
             log::info!("Bot {id} finished");
             Ok(())
@@ -73,13 +69,11 @@ pub async fn run_bot(
 }
 
 async fn _run_bot(
+    connection: Connection,
     room_id: RoomId,
     domain: &str,
     port: u16,
-    ip: Option<IpAddr>,
 ) -> Result<(), RunBotError> {
-    let connection = create_quic_connection(domain, port, ip).await?;
-
     let (connection, writer, reader) = initialize_connection(connection, domain, port)
         .await
         .map_err(|err| RunBotError::InitError(format!("{err}")))?;

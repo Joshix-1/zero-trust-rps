@@ -5,9 +5,11 @@ pub enum DomainResolveError {
     #[error("Io error: {:?}", .0)]
     IoError(#[from] std::io::Error),
     #[error("Failed to resolve domain.")]
+    #[allow(unused)]
     NoIpsFound,
 }
 
+#[allow(unused)]
 pub async fn resolve_to_ips(
     domain: &str,
     port: u16,

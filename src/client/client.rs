@@ -4,6 +4,7 @@ use std::time::Duration;
 
 use crossterm::event::{KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use futures::pin_mut;
+use quinn::rustls::crypto::aws_lc_rs::default_provider;
 use quinn::VarInt;
 use ratatui::layout::Position;
 use ratatui::prelude::{Backend, CrosstermBackend};
@@ -15,14 +16,15 @@ use super::event::{Event, EventHandler};
 use super::handlers::{handle_confirm_action, handle_key_events};
 use super::tui::Tui;
 use crate::common::client::connection::conn::run_client;
-use crate::common::client::init_crypto_provider;
 use crate::common::logging::config::configure_logging;
 use crate::common::result::DynResult;
 
 use super::ClientOptions;
 
 pub async fn main(module: &'static str, options: &ClientOptions) -> DynResult<()> {
-    init_crypto_provider();
+    default_provider()
+        .install_default()
+        .expect("Installing default provider should work!");
     // TODO: if bot
     // configure_logging(module)?;
     // tokio::spawn(run_bot(1, options.domain.clone(), options.port, options.ip));
