@@ -4,26 +4,41 @@ use crate::common::{constants::CRATE_VERSION, message::CommitHash, result::DynRe
 
 shadow_rs::shadow!(build);
 
-pub(super) const COMMIT_HASH: CommitHash = CommitHash::from_hex_str(build::COMMIT_HASH);
-
 #[expect(clippy::const_is_empty)]
+pub(super) const COMMIT_HASH: Option<CommitHash> = if build::COMMIT_HASH.is_empty() {
+    None
+} else {
+    Some(CommitHash::from_hex_str(build::COMMIT_HASH))
+};
+
 const TAG_BRANCH: &str = {
+    #[expect(clippy::const_is_empty)]
     if build::TAG.is_empty() {
-        shadow_rs::concatcp!("\ntag:          ", build::TAG)
-    } else if build::BRANCH.is_empty() {
-        shadow_rs::concatcp!("\nbranch:       ", build::BRANCH)
+        #[expect(clippy::const_is_empty)]
+        if build::BRANCH.is_empty() {
+            ""
+        } else {
+            shadow_rs::concatcp!("\nbranch:       ", build::BRANCH)
+        }
     } else {
-        ""
+        shadow_rs::concatcp!("\ntag:          ", build::TAG)
     }
+};
+const COMMIT: &str = if COMMIT_HASH.is_some() {
+    shadow_rs::concatcp!(
+        "\ncommit:       ",
+        COMMIT_HASH.unwrap().as_str(),
+        "\ncommit time:  ",
+        build::COMMIT_DATE,
+    )
+} else {
+    ""
 };
 
 pub(super) const CLAP_LONG_VERSION: &str = shadow_rs::concatcp!(
     CRATE_VERSION,
     TAG_BRANCH,
-    "\ncommit:       ",
-    COMMIT_HASH.as_str(),
-    "\ncommit time:  ",
-    build::COMMIT_DATE,
+    COMMIT,
     "\nbuild target: ",
     build::BUILD_TARGET,
     // TODO: "\ntarget cpu: ",

@@ -59,16 +59,30 @@ pub(crate) async fn initialize_connection_private(
 
     match reader.get_next_message::<ServerMessage>().await? {
         Some(ServerMessage::Pong { c }) if c == random_num => {
-            if print_to_stdout {
-                println!(
+            if let Some(hash) = hash {
+                if print_to_stdout {
+                    println!(
+                        "Connected to Server at {:?} ({server_version}, {hash})",
+                        connection.remote_address(),
+                    );
+                }
+                log::info!(
                     "Connected to Server at {:?} ({server_version}, {hash})",
                     connection.remote_address()
                 );
+            } else {
+                if print_to_stdout {
+                    println!(
+                        "Connected to Server at {:?} ({server_version})",
+                        connection.remote_address(),
+                    );
+                }
+                log::info!(
+                    "Connected to Server at {:?} ({server_version})",
+                    connection.remote_address()
+                );
             }
-            log::info!(
-                "Connected to Server at {:?} ({server_version}, {hash})",
-                connection.remote_address()
-            );
+
             Ok((connection, writer, reader))
         }
         Some(other) => Err(format!("Got unexpected second message: {other:?}"))?,

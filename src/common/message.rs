@@ -10,7 +10,7 @@ use super::{
 
 type Version = u32;
 // INCREASE on BREAKING CHANGE
-pub const PROTOCOL_VERSION: Version = 1;
+pub const PROTOCOL_VERSION: Version = 2;
 
 pub type CommitHash = OwnedHexStr<32, 64>;
 
@@ -179,7 +179,7 @@ pub struct RoomState {
 
 #[derive(Serialize, Deserialize, Debug)]
 pub enum ServerMessage {
-    Hello(Version, String, CommitHash),
+    Hello(Version, String, Option<CommitHash>),
     // Ping { s: u8 },
     Pong { c: u8 },
     RoomUpdate { new_state: RoomState },
