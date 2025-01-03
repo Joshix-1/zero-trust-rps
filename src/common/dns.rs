@@ -14,7 +14,7 @@ pub async fn resolve_to_ips(
     domain: &str,
     port: u16,
 ) -> Result<Box<[SocketAddr]>, DomainResolveError> {
-    let addrs = (domain, port).to_socket_addrs()?; // TODO: ASYNC??
+    let addrs = (domain, port).to_socket_addrs()?;
 
     let (ipv4s, ipv6s) = addrs.into_iter().partition::<Vec<_>, _>(|ip| ip.is_ipv4());
 
