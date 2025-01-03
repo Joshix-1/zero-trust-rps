@@ -3,6 +3,9 @@ name = "zero-trust-rps"
 version = "0.0.1"
 edition = "2021"
 default-run = "zero-trust-rps"
+repository = "https://codeberg.org/joshix/rps"
+license-file = "LICENSE"
+
 
 [lib]
 name = "zero_trust_rps"
