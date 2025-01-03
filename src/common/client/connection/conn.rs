@@ -173,6 +173,9 @@ fn update_state(
             Some(expected) => Err(format!("Got invalid pong {pong}, but expected {expected}")),
             None => Err("Didn't expect pong".into()),
         },
-        SimplifiedServerMessage::Error(_) => Ok(()),
+        SimplifiedServerMessage::Error(error) => {
+            log::error!("got error: {error:?}");
+            Ok(())
+        }
     }
 }
