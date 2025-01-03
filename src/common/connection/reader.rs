@@ -5,6 +5,8 @@ use thiserror::Error;
 
 #[derive(Error, Debug)]
 pub enum GetNextMessageError {
+    #[error("Message too large: reached maximum buffer size")]
+    MessageTooLarge,
     #[error("read error: {:?}", .0)]
     ReadErr(#[from] quinn::ReadError),
     #[error("invalid data: {:?}", .0)]

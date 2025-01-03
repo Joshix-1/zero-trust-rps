@@ -10,6 +10,7 @@ use crate::common::{
 };
 
 const BUFFER_SIZE: usize = 1024;
+const MAX_MESSAGE_LEN: usize = 10 * MAX_CHUNK_SIZE;
 
 pub struct QuicReader {
     stream: RecvStream,
@@ -33,6 +34,11 @@ impl Reader for QuicReader {
             if let Some(result) = get_next_message(self).await {
                 break result;
             }
+            if self.buffer.len() > MAX_MESSAGE_LEN {
+                log::debug!("Clearing buffer, was too large");
+                self.buffer.clear();
+                return Err(GetNextMessageError::MessageTooLarge);
+            }
             log::trace!("call next_message again to read more data");
         }
     }
@@ -41,7 +47,6 @@ impl Reader for QuicReader {
 async fn get_next_message<T: DeserializeOwned>(
     quic_reader: &mut QuicReader,
 ) -> Option<Result<Option<T>, GetNextMessageError>> {
-    // TODO: limit max message length to 10MB or something
     if !quic_reader.buffer.is_empty() {
         log::trace!("buffer is not empty");
         match postcard::take_from_bytes(&quic_reader.buffer) {
@@ -59,7 +64,7 @@ async fn get_next_message<T: DeserializeOwned>(
                 log::trace!("rest didn't contain full message")
             }
             Err(err) => {
-                log::trace!("postcard error: {err:?}");
+                log::debug!("postcard error: {err:?}");
                 return Some(Err(err.into()));
             }
         }
@@ -100,7 +105,7 @@ async fn get_next_message<T: DeserializeOwned>(
                 return None; // call this again (Recursion without recursion)
             }
             Err(err) => {
-                log::trace!("postcard error: {err:?}");
+                log::debug!("postcard error: {err:?}");
                 Err(err.into())
             }
         }
