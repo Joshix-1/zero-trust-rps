@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use std::fs::canonicalize;
 use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
+use std::time::Duration;
 use tokio::sync::Mutex;
 use tokio::task::{self, JoinHandle};
 
@@ -53,16 +54,18 @@ pub async fn main(module: &'static str, options: &ServerOptions) -> DynResult<()
         .collect::<Vec<_>>();
 
     let _watcher = if let Some(path) = options.private_pem.as_ref() {
-        let options = options.clone();
         endpoints.shrink_to_fit();
         let path = canonicalize(path)?;
+        let path_clone = path.clone();
+        let options = options.clone();
+        // TODO: PollWatcher is bad, but it works even when removing the file
         let mut watcher = notify::PollWatcher::new(
             move |event: Result<notify::Event, _>| match event {
                 Ok(event) => {
-                    if !matches!(
-                        event.kind,
-                        notify::EventKind::Modify(_) | notify::EventKind::Create(_)
-                    ) {
+                    if !event.paths.contains(&path_clone) {
+                        return;
+                    }
+                    if !(event.kind.is_modify() || event.kind.is_create()) {
                         return;
                     }
                     log::debug!("Got modify notify events: {event:?}");
@@ -83,13 +86,15 @@ pub async fn main(module: &'static str, options: &ServerOptions) -> DynResult<()
                 }
                 Err(err) => log::error!("notify error: {err:?}"),
             },
-            notify::Config::default().with_compare_contents(false),
+            notify::Config::default()
+                .with_compare_contents(false)
+                .with_poll_interval(Duration::from_secs(100)), // certs do not need to change often
         )?;
         watcher.watch(&path, notify::RecursiveMode::NonRecursive)?;
 
         log::debug!("watching {path:?}");
 
-        Some(watcher)
+        Some(watcher) // keep reference alive!
     } else {
         drop(endpoints);
         None

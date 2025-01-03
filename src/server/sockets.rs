@@ -15,7 +15,10 @@ use super::ServerOptions;
 pub fn read_certs_from_file(
     options: &ServerOptions,
 ) -> DynResult<(Vec<CertificateDer<'static>>, PrivateKeyDer<'static>)> {
-    if options.domain == "localhost" {
+    if options.domain == "localhost"
+        && options.public_pem.is_none()
+        && options.private_pem.is_none()
+    {
         return Ok(get_localhost_keys());
     }
 
@@ -26,6 +29,7 @@ pub fn read_certs_from_file(
             .ok_or("public_pem argument is required if domain isn't localhost")?,
     )?
     .collect::<Result<Vec<_>, _>>()?;
+    log::trace!("Read {:?}", options.public_pem.as_ref());
 
     let key = PrivateKeyDer::from_pem_file(
         options
@@ -33,6 +37,7 @@ pub fn read_certs_from_file(
             .as_ref()
             .ok_or("private_pem argument is required if domain isn't localhost")?,
     )?;
+    log::trace!("Read {:?}", options.private_pem.as_ref());
 
     Ok((certs, key))
 }
