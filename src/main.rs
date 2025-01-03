@@ -4,7 +4,7 @@ mod common;
 mod server;
 
 use clap::{Parser, Subcommand};
-use cli_utils::{run, CLAP_LONG_VERSION};
+use cli_utils::{print_error, run, CLAP_LONG_VERSION};
 use client::ClientOptions;
 use common::constants::CRATE_VERSION;
 use server::ServerOptions;
@@ -24,11 +24,15 @@ enum Commands {
     Client(ClientOptions),
 }
 
-fn main() -> Result<(), Box<dyn std::error::Error>> {
+fn main() -> std::process::ExitCode {
     let cli = Cli::parse();
 
     match &cli.command {
-        Commands::Server(opts) => run(server::server_main(module_path!(), opts)),
-        Commands::Client(opts) => run(client::client_main(module_path!(), opts)),
+        Commands::Server(opts) => {
+            print_error::<false, _>(run(server::server_main(module_path!(), opts)))
+        }
+        Commands::Client(opts) => {
+            print_error::<true, _>(run(client::client_main(module_path!(), opts)))
+        }
     }
 }

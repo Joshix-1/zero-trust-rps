@@ -28,7 +28,7 @@ pub async fn get_room_state<P: Hash>(rooms: &Rooms<P>, room_id: RoomId) -> Optio
 
 #[derive(thiserror::Error, Debug)]
 pub enum SendRoomUpdateError {
-    #[error("{:?}", .0)]
+    #[error("{}", .0)]
     WriteMessageError(#[from] WriteMessageError),
     #[error("{}", .0)]
     Other(String),

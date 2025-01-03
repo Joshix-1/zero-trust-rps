@@ -13,7 +13,7 @@ use super::{
 
 #[derive(thiserror::Error, Debug)]
 pub enum MoveError {
-    #[error("{:?}", .0)]
+    #[error("{}", .0)]
     SendError(#[from] SendError),
     #[error("{}", .0)]
     Other(String),

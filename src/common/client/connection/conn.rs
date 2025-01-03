@@ -31,13 +31,13 @@ const INTERNAL_CHANNEL_BUF_SIZE: usize = 1;
 #[derive(thiserror::Error, Debug)]
 #[allow(clippy::enum_variant_names)]
 pub enum RunClientError {
-    #[error("{:?}", .0)]
+    #[error("{}", .0)]
     WriteError(#[from] WriteMessageError),
-    #[error("{:?}", .0)]
+    #[error("{}", .0)]
     ReadError(#[from] ReadMessagesError),
-    #[error("{:?}", .0)]
+    #[error("{}", .0)]
     ManageStateError(#[from] ManageStateError),
-    #[error("{:?}", .0)]
+    #[error("{}", .0)]
     TokioError(#[from] tokio::task::JoinError),
 }
 
@@ -72,11 +72,11 @@ pub async fn run_client(
 #[derive(thiserror::Error, Debug)]
 #[allow(clippy::enum_variant_names)]
 pub enum ManageStateError {
-    #[error("Failed to send to channel: {:?}", .0)]
+    #[error("Failed to send to channel: {}", .0)]
     SendError(#[from] SendError),
-    #[error("{:?}", .0)]
+    #[error("{}", .0)]
     MoveError(#[from] MoveError),
-    #[error("{:?}", .0)]
+    #[error("{}", .0)]
     UpdateError(String),
 }
 

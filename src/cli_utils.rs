@@ -1,4 +1,4 @@
-use std::future::Future;
+use std::{fmt::Display, future::Future, process::ExitCode};
 
 use crate::common::{constants::CRATE_VERSION, message::CommitHash, result::DynResult};
 
@@ -68,4 +68,21 @@ fn run_with_runtime<Err>(
     fut: impl Future<Output = Result<(), Err>>,
 ) -> Result<(), Err> {
     runtime.block_on(fut)
+}
+
+#[inline]
+pub(crate) fn print_error<const LOG_TO_STDOUT: bool, Err: Display>(
+    result: Result<(), Err>,
+) -> std::process::ExitCode {
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(err) => {
+            if LOG_TO_STDOUT {
+                println!("Error: {err}");
+            } else {
+                log::error!("Exiting with error: {err}");
+            }
+            ExitCode::FAILURE
+        }
+    }
 }

@@ -2,9 +2,9 @@ use serde::Serialize;
 
 #[derive(thiserror::Error, Debug)]
 pub enum WriteMessageError {
-    #[error("Serializing failed: {:?}", .0)]
+    #[error("Serializing failed: {}", .0)]
     Serialize(#[from] postcard::Error),
-    #[error("Writing failed: {:?}", .0)]
+    #[error("Writing failed: {}", .0)]
     Writing(#[from] quinn::WriteError),
 }
 

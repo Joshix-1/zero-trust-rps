@@ -19,11 +19,11 @@ use super::{
 
 #[derive(thiserror::Error, Debug)]
 pub enum ProcessError {
-    #[error("{:?}", .0)]
+    #[error("{}", .0)]
     WriteMessageErr(#[from] WriteMessageError),
-    #[error("{:?}", .0)]
+    #[error("{}", .0)]
     ReadMessageErr(#[from] GetNextMessageError),
-    #[error("{:?}", .0)]
+    #[error("{}", .0)]
     ProcessErr(#[from] ProcessMessageError),
     #[error("{}", .0)]
     Other(String),
@@ -92,11 +92,11 @@ pub(crate) async fn process<P: Display + Eq + std::hash::Hash + Clone, Conn: Rea
 
 #[derive(thiserror::Error, Debug)]
 pub enum ProcessMessageError {
-    #[error("{:?}", .0)]
+    #[error("{}", .0)]
     WriteMsgErr(#[from] WriteMessageError),
-    #[error("{:?}", .0)]
+    #[error("{}", .0)]
     SendRoomUpdateErr(#[from] SendRoomUpdateError),
-    #[error("{:?}", .0)]
+    #[error("{}", .0)]
     Other(String),
 }
 

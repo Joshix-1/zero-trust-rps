@@ -30,17 +30,17 @@ pub async fn initialize_connection(
 #[derive(thiserror::Error, Debug)]
 #[allow(clippy::enum_variant_names)]
 pub enum CreateQuicConnectionError {
-    #[error("RustlsError {:?}", .0)]
+    #[error("RustlsError {}", .0)]
     RustlsError(#[from] rustls::Error),
-    #[error("Could not resolve domain: {:?}", .0)]
+    #[error("Could not resolve domain: {}", .0)]
     DomainResolveError(#[from] DomainResolveError),
-    #[error("Could not establish connection: {:?}", .0)]
+    #[error("Could not establish connection: {}", .0)]
     QuinnConnectionError(#[from] ConnectionError),
-    #[error("Errors in the parameters being used to create a new connection: {:?}", .0)]
+    #[error("Errors in the parameters being used to create a new connection: {}", .0)]
     QuinnConnectError(#[from] ConnectError),
-    #[error("Io error: {:?}", .0)]
+    #[error("Io error: {}", .0)]
     IoError(#[from] std::io::Error),
-    #[error("Tls config error: {:?}", .0)]
+    #[error("Tls config error: {}", .0)]
     RustlsVerifierBuilderError(#[from] rustls::client::VerifierBuilderError),
 }
 
@@ -75,6 +75,12 @@ pub async fn create_quic_connection(
     } else {
         resolve_to_ips(domain, port).await?
     };
+
+    if socket_addrs.is_empty() {
+        return Err(CreateQuicConnectionError::DomainResolveError(
+            DomainResolveError::NoIpsFound,
+        ));
+    }
 
     let futures = Box::into_iter(socket_addrs).enumerate().map(|(i, addr)| {
         let client_config = client_config.clone();

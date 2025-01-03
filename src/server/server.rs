@@ -56,7 +56,7 @@ pub async fn main(module: &'static str, options: &ServerOptions) -> DynResult<()
         let options = options.clone();
         endpoints.shrink_to_fit();
         let path = canonicalize(path)?;
-        let mut watcher = notify::RecommendedWatcher::new(
+        let mut watcher = notify::PollWatcher::new(
             move |event: Result<notify::Event, _>| match event {
                 Ok(event) => {
                     if !matches!(

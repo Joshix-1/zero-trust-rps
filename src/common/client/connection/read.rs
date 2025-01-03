@@ -16,9 +16,9 @@ pub enum SimplifiedServerMessage {
 
 #[derive(Error, Debug)]
 pub enum ReadMessagesError {
-    #[error("{:?}", .0)]
+    #[error("{}", .0)]
     ReadingFailed(#[from] GetNextMessageError),
-    #[error("{:?}", .0)]
+    #[error("{}", .0)]
     SendError(#[from] SendError),
     #[error("Got unexpected {} from server", .0)]
     UnexpectedServerMessage(&'static str),

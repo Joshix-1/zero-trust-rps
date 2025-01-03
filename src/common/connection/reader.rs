@@ -7,9 +7,9 @@ use thiserror::Error;
 pub enum GetNextMessageError {
     #[error("Message too large: reached maximum buffer size")]
     MessageTooLarge,
-    #[error("read error: {:?}", .0)]
+    #[error("read error: {}", .0)]
     ReadErr(#[from] quinn::ReadError),
-    #[error("invalid data: {:?}", .0)]
+    #[error("invalid data: {}", .0)]
     DeserializeErr(#[from] postcard::Error),
 }
 

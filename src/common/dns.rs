@@ -2,7 +2,7 @@ use std::net::{SocketAddr, ToSocketAddrs};
 
 #[derive(thiserror::Error, Debug)]
 pub enum DomainResolveError {
-    #[error("Io error: {:?}", .0)]
+    #[error("Io error: {}", .0)]
     IoError(#[from] std::io::Error),
     #[error("Failed to resolve domain.")]
     #[allow(unused)]

@@ -36,14 +36,14 @@ const RPS_CHOICES: [RpsData; 3] = unsafe {
 #[derive(thiserror::Error, Debug)]
 #[allow(clippy::enum_variant_names)]
 pub enum RunBotError {
-    #[error("Could not send over channel: {:?}", .0)]
+    #[error("Could not send over channel: {}", .0)]
     ChannelSendError(#[from] SendError<SimpleUserMove>),
     #[error("Failed to initialize Connection: {}", .0)]
     #[allow(unused)]
     InitError(String),
-    #[error("Error while running: {:?}", .0)]
+    #[error("Error while running: {}", .0)]
     RunClientError(#[from] RunClientError),
-    #[error("Could not join: {:?}", .0)]
+    #[error("Could not join: {}", .0)]
     TokioError(#[from] JoinError),
 }
 
