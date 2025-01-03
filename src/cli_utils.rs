@@ -24,15 +24,22 @@ const TAG_BRANCH: &str = {
         shadow_rs::concatcp!("\ntag:          ", build::TAG)
     }
 };
-const COMMIT: &str = if COMMIT_HASH.is_some() {
-    shadow_rs::concatcp!(
-        "\ncommit:       ",
-        COMMIT_HASH.unwrap().as_str(),
-        "\ncommit time:  ",
-        build::COMMIT_DATE,
-    )
-} else {
-    ""
+const COMMIT: &str = {
+    const _COMMIT: &str = if COMMIT_HASH.is_some() {
+        COMMIT_HASH.as_ref().unwrap().as_str()
+    } else {
+        ""
+    };
+    if COMMIT_HASH.is_some() {
+        shadow_rs::concatcp!(
+            "\ncommit:       ",
+            _COMMIT,
+            "\ncommit time:  ",
+            build::COMMIT_DATE,
+        )
+    } else {
+        ""
+    }
 };
 
 pub(super) const CLAP_LONG_VERSION: &str = shadow_rs::concatcp!(
