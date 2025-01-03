@@ -19,8 +19,6 @@ pub fn read_certs_from_file(
         return Ok(get_localhost_keys());
     }
 
-    // TODO: allow reloading when the file changed or something.
-    //       Currently the server needs to be restartet when the certs get updated
     let certs = CertificateDer::pem_file_iter(
         options
             .public_pem
@@ -39,6 +37,15 @@ pub fn read_certs_from_file(
     Ok((certs, key))
 }
 
+pub fn create_server_config(options: &ServerOptions) -> DynResult<ServerConfig> {
+    let (cert_chain, key) = read_certs_from_file(options)?;
+    let mut server_config = ServerConfig::with_single_cert(cert_chain, key)?;
+
+    server_config.transport_config(get_default_transport_config());
+
+    Ok(server_config)
+}
+
 pub async fn listen(options: &ServerOptions) -> DynResult<Vec<Endpoint>> {
     let addresses = if options.public {
         vec![ZERO_ADDR6, ZERO_ADDR4]
@@ -46,10 +53,7 @@ pub async fn listen(options: &ServerOptions) -> DynResult<Vec<Endpoint>> {
         vec![LOCALHOST6, LOCALHOST4]
     };
 
-    let (cert_chain, key) = read_certs_from_file(options)?;
-    let mut server_config = ServerConfig::with_single_cert(cert_chain, key)?;
-
-    server_config.transport_config(get_default_transport_config());
+    let server_config = create_server_config(options)?;
 
     let mut endpoints = vec![];
     let mut udp_err: Option<std::io::Error> = None;

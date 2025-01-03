@@ -1,6 +1,8 @@
 use futures::future::{join, join_all};
+use notify::Watcher as _;
 use quinn::{Endpoint, SendStream, VarInt};
 use std::collections::HashMap;
+use std::fs::canonicalize;
 use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
 use tokio::sync::Mutex;
@@ -16,6 +18,7 @@ use crate::common::result::DynResult;
 use super::bot::server_run_bots;
 use super::options::ServerOptions;
 use super::process::process;
+use super::sockets::create_server_config;
 use super::types::{Connections, Rooms};
 use super::utils::send_room_update;
 
@@ -26,6 +29,7 @@ pub async fn main(module: &'static str, options: &ServerOptions) -> DynResult<()
     let rooms = Arc::new(Mutex::new(HashMap::new()));
 
     let mut local_addrs: Vec<SocketAddr> = vec![];
+    let mut endpoints: Vec<Arc<Endpoint>> = vec![];
 
     let futures = super::sockets::listen(options)
         .await?
@@ -42,9 +46,54 @@ pub async fn main(module: &'static str, options: &ServerOptions) -> DynResult<()
             if let Ok(addr) = endpoint.local_addr() {
                 local_addrs.push(addr);
             }
+            let endpoint = Arc::new(endpoint);
+            endpoints.push(endpoint.clone());
             handle_endpoint(endpoint, streams.clone(), rooms.clone())
         })
         .collect::<Vec<_>>();
+
+    let _watcher = if let Some(path) = options.private_pem.as_ref() {
+        let options = options.clone();
+        endpoints.shrink_to_fit();
+        let path = canonicalize(path)?;
+        let mut watcher = notify::RecommendedWatcher::new(
+            move |event: Result<notify::Event, _>| match event {
+                Ok(event) => {
+                    if !matches!(
+                        event.kind,
+                        notify::EventKind::Modify(_) | notify::EventKind::Create(_)
+                    ) {
+                        return;
+                    }
+                    log::debug!("Got modify notify events: {event:?}");
+                    match create_server_config(&options) {
+                        Ok(server_config) => {
+                            for endpoint in &endpoints {
+                                endpoint.set_server_config(Some(server_config.clone()));
+                                log::debug!(
+                                    "Updated server config for endpoint: {:?}",
+                                    endpoint.local_addr()
+                                );
+                            }
+                        }
+                        Err(err) => {
+                            log::error!("Error while trying to create server config: {err:?}")
+                        }
+                    }
+                }
+                Err(err) => log::error!("notify error: {err:?}"),
+            },
+            notify::Config::default().with_compare_contents(false),
+        )?;
+        watcher.watch(&path, notify::RecursiveMode::NonRecursive)?;
+
+        log::debug!("watching {path:?}");
+
+        Some(watcher)
+    } else {
+        drop(endpoints);
+        None
+    };
 
     let results = if let Some(addr) = local_addrs.into_iter().next() {
         let ip = match addr.ip() {
@@ -69,11 +118,10 @@ pub async fn main(module: &'static str, options: &ServerOptions) -> DynResult<()
 }
 
 async fn handle_endpoint(
-    endpoint: Endpoint,
+    endpoint: Arc<Endpoint>,
     streams: Connections<IpDisplay, SendStream>,
     rooms: Rooms<IpDisplay>,
 ) -> DynResult<()> {
-    // TODO:  use endpoint.set_server_config to update certs!
     while let Some(stream) = endpoint.accept().await {
         let jh: JoinHandle<()> = match stream.accept() {
             Ok(stream) => {

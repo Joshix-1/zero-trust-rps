@@ -49,9 +49,23 @@ pub(super) const CLAP_LONG_VERSION: &str = shadow_rs::concatcp!(
     build::BUILD_OS,
 );
 
+#[allow(dead_code)]
+#[inline]
 pub(crate) fn run(fut: impl Future<Output = DynResult<()>>) -> DynResult<()> {
+    run_with_runtime(&create_runtime()?, fut)
+}
+
+#[inline]
+fn create_runtime() -> std::io::Result<tokio::runtime::Runtime> {
     tokio::runtime::Builder::new_multi_thread()
         .enable_all()
-        .build()?
-        .block_on(fut)
+        .build()
+}
+
+#[inline]
+fn run_with_runtime<Err>(
+    runtime: &tokio::runtime::Runtime,
+    fut: impl Future<Output = Result<(), Err>>,
+) -> Result<(), Err> {
+    runtime.block_on(fut)
 }

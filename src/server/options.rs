@@ -9,7 +9,7 @@ use crate::{
 };
 use clap::Parser;
 
-#[derive(Parser)]
+#[derive(Parser, Clone)]
 #[command(version, about, long_about = None)]
 #[command(propagate_version = true)]
 #[command(long_version = CLAP_LONG_VERSION)]
