@@ -10,7 +10,7 @@ use super::{
 
 type Version = u32;
 // INCREASE on BREAKING CHANGE
-pub const PROTOCOL_VERSION: Version = 2;
+pub const PROTOCOL_VERSION: Version = 0;
 
 pub type CommitHash = OwnedHexStr<32, 64>;
 
