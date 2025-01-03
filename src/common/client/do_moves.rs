@@ -42,7 +42,6 @@ pub async fn do_move(
 
         return Ok(());
     }
-    // TODO: ONLY ALLOW ACTION IF SERVER WILL ALLOW IT
     match umove {
         SimpleUserMove::JoinRoom(id) => {
             sender

@@ -26,7 +26,7 @@ async fn _server_run_bots(ip: IpAddr, options: &ServerOptions) -> DynResult<()> 
 
     let mut store = RootCertStore::empty();
     for cert in read_certs_from_file(options)?.0 {
-        store.add(cert)?; // TODO: update when file changes
+        store.add(cert)?;
     }
     let mut config = ClientConfig::with_root_certificates(Arc::new(store))?;
     config.transport_config(get_default_transport_config());

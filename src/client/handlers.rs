@@ -49,7 +49,6 @@ pub async fn handle_confirm_action(app: &mut App) -> DynResult<()> {
 
     app.submit_error = None;
 
-    // TODO: ONLY ALLOW ACTION IF SERVER WILL ALLOW IT
     use crate::common::client::state::RpsState::*;
     match app.client_state.state {
         BeforeRoom => {

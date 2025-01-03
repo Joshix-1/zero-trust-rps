@@ -279,7 +279,6 @@ pub fn render(app: &mut App, frame: &mut Frame) {
 
         let horiz_block_padd = 2u16; //  account for border of block
 
-        // TODO: fix sometimes not all text gets displayed!
         let width = frame.area().width.min(
             (error.as_str().len())
                 .try_into()
