@@ -5,7 +5,7 @@ edition = "2021"
 default-run = "zero-trust-rps"
 repository = "https://codeberg.org/joshix/rps"
 license-file = "LICENSE"
-
+description = "Online Multiplayer Rock Paper Scissors"
 
 [lib]
 name = "zero_trust_rps"
