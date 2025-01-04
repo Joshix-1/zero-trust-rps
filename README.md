@@ -5,14 +5,14 @@ Play rock paper scissors online.
 ## Client
 
 ```sh
-cargo install zero-trust-rps --bin rps-client
+cargo install zero-trust-rps --no-default-features --features=client
 rps-client --domain=blackjack.joshix.asozial.org
 ```
 
 ## Server
 
 ```sh
-cargo install zero-trust-rps --bin rps-server --no-default-features
+cargo install zero-trust-rps --no-default-features --features=server
 rps-server --public ...
 ```
 
