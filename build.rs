@@ -4,7 +4,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         if std::env::var("PROFILE")? == "release" {
             println!("cargo::rerun-if-changed=*");
         }
-        shadow_rs::new()?;
+        shadow_rs::ShadowBuilder::builder().build()?;
     }
 
     Ok(())
