@@ -33,5 +33,5 @@ cargo run client
 ## As dependency
 ```toml
 [dependencies]
-zero-trust-rps = { version = "0.0.2", default-features = false }
+zero-trust-rps = { version = "0.0.3", default-features = false }
 ```

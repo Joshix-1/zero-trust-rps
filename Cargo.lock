@@ -2560,7 +2560,7 @@ dependencies = [
 
 [[package]]
 name = "zero-trust-rps"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "blake3",
  "bytes",
