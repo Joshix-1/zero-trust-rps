@@ -1,5 +1,5 @@
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    #[cfg(feature = "cli")]
+    #[cfg(feature = "_cli")]
     {
         if std::env::var("PROFILE")? == "release" {
             println!("cargo::rerun-if-changed=*");

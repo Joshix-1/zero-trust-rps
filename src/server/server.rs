@@ -9,10 +9,10 @@ use std::time::Duration;
 use tokio::sync::Mutex;
 use tokio::task::{self, JoinHandle};
 
+use crate::cli_utils::configure_logging;
 use crate::common::connection::quic::QuicReader;
 use crate::common::constants::{LOCALHOST4, LOCALHOST6};
 use crate::common::ip_display::IpDisplay;
-use crate::common::logging::config::configure_logging;
 use crate::common::message::UserState;
 use crate::common::result::DynResult;
 

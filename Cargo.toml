@@ -26,17 +26,17 @@ path = "src/main_client.rs"
 required-features = ["client"]
 
 [features]
-default = ["client", "server", "cli"]
+default = ["client", "server"]
 client = [
     "dep:ratatui",
     "quinn/platform-verifier",
     "dep:rustls-native-certs",
     "dep:tui-input",
     "dep:crossterm",
-    "cli",
+    "_cli",
 ]
-server = ["dep:notify", "cli"]
-cli = ["dep:shadow-rs", "dep:clap"]
+server = ["dep:notify", "_cli"]
+_cli = ["dep:shadow-rs", "dep:clap", "dep:stderrlog"]
 
 [profile.release]
 codegen-units = 1
@@ -73,14 +73,14 @@ bytes = "1.9.0"
 rustls-native-certs = { version = "0.7.3", optional = true }
 stderrlog = { version = "0.6.0", default-features = false, features = [
     "timestamps",
-] }
+], optional = true }
 log = "0.4.22"
 tokio = { version = "1.42.0", features = [
     "sync",
     "rt-multi-thread",
     "macros",
     "time",
-] }
+], default-features = false }
 futures = { version = "0.3.31", default-features = false, features = [
     "alloc",
     "async-await",

@@ -1,4 +1,5 @@
 use std::{fmt::Display, future::Future, process::ExitCode};
+use stderrlog::{LogLevelNum, Timestamp};
 
 use crate::common::{constants::CRATE_VERSION, message::CommitHash, result::DynResult};
 
@@ -92,4 +93,20 @@ pub(crate) fn print_error<const LOG_TO_STDOUT: bool, Err: Display>(
             ExitCode::FAILURE
         }
     }
+}
+
+pub fn configure_logging(module: &'static str) -> Result<(), log::SetLoggerError> {
+    stderrlog::new()
+        .module(module)
+        .quiet(false)
+        .verbosity(if cfg!(debug_assertions) {
+            LogLevelNum::Trace
+        } else {
+            LogLevelNum::Debug
+        })
+        .timestamp(Timestamp::Second) // TODO: timestamp format without redundant timezone??
+        .show_module_names(false)
+        .color(stderrlog::ColorChoice::Auto)
+        .show_level(true)
+        .init()
 }

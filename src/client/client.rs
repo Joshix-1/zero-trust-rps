@@ -15,8 +15,8 @@ use super::app::App;
 use super::event::{Event, EventHandler};
 use super::handlers::{handle_confirm_action, handle_key_events};
 use super::tui::Tui;
+use crate::cli_utils::configure_logging;
 use crate::common::client::connection::conn::run_client;
-use crate::common::logging::config::configure_logging;
 use crate::common::result::DynResult;
 
 use super::ClientOptions;
