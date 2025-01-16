@@ -193,10 +193,13 @@ async fn handle_endpoint(
                                     (*guard).remove(&peer);
                                     log::debug!("STREAMS: {:?}", guard.keys());
                                 };
-                                for room in updated_rooms {
-                                    if let Err(err) = send_room_update(room, &rooms, &streams).await
-                                    {
-                                        log::warn!("Failed to send room update: {err:?}");
+                                for room_id in updated_rooms {
+                                    if let Some(room) = rooms.lock().await.get(&room_id) {
+                                        if let Err(err) =
+                                            send_room_update(room_id, room, &streams).await
+                                        {
+                                            log::warn!("Failed to send room update: {err:?}");
+                                        }
                                     }
                                 }
                             })

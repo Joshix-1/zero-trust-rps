@@ -1,4 +1,4 @@
-use std::{fmt::Display, sync::Arc};
+use std::fmt::Display;
 
 use uuid::Uuid;
 
@@ -13,7 +13,7 @@ use crate::{
 };
 
 use super::{
-    types::{Connections, Rooms},
+    types::{ArcMut, Connections, RoomData, Rooms},
     utils::SendRoomUpdateError,
 };
 
@@ -109,25 +109,19 @@ impl From<String> for ProcessMessageError {
 async fn process_message<P: Display + Eq + std::hash::Hash + Clone, W: Writer>(
     message: ClientMessage,
     user_id: &mut Option<Uuid>,
-    room: &mut Option<RoomId>,
+    room: &mut Option<(RoomId, ArcMut<RoomData<P>>)>,
     peer: &P,
     streams: &Connections<P, W>,
     rooms: &Rooms<P>,
 ) -> Result<(), ProcessMessageError> {
     let user: Option<User> = match (user_id.as_ref(), room.as_ref()) {
-        (Some(user_id), Some(room_id)) => {
-            let guard = rooms.lock().await;
-            if let Some(room) = guard.get(room_id) {
-                room.lock()
-                    .await
-                    .users
-                    .values()
-                    .find(|u| u.id == *user_id)
-                    .cloned()
-            } else {
-                None
-            }
-        }
+        (Some(user_id), Some((_, room))) => room
+            .lock()
+            .await
+            .users
+            .values()
+            .find(|u| u.id == *user_id)
+            .cloned(),
         _ => None,
     };
     let _: () = match message {
@@ -146,32 +140,28 @@ async fn process_message<P: Display + Eq + std::hash::Hash + Clone, W: Writer>(
             room_id,
             user: uuid,
         } => {
-            if let Some(old_room_id) = room {
+            if let Some((id, room)) = room {
                 // remove from old room
-                if let Some(room) = rooms.lock().await.get_mut(old_room_id) {
-                    room.lock().await.users.remove(peer);
-                }
-                send_room_update(*old_room_id, rooms, streams).await?;
+                room.lock().await.users.remove(peer);
+                send_room_update(*id, room, streams).await?;
             }
-            rooms
+            let saved_room = rooms
                 .lock()
                 .await
                 .entry(room_id)
                 .or_insert_with(Default::default)
-                .lock()
-                .await
-                .users
-                .insert(
-                    peer.clone(),
-                    User {
-                        id: uuid,
-                        state: UserState::InRoom,
-                    },
-                );
-            *room = Some(room_id);
+                .clone();
+            saved_room.lock().await.users.insert(
+                peer.clone(),
+                User {
+                    id: uuid,
+                    state: UserState::InRoom,
+                },
+            );
+            *room = Some((room_id, saved_room.clone()));
             *user_id = Some(uuid);
             log::info!("User {uuid} joined {room_id}");
-            send_room_update(room_id, rooms, streams).await?;
+            send_room_update(room_id, &saved_room, streams).await?;
         }
         ClientMessage::Play { value, round } => {
             round.validate()?;
@@ -192,13 +182,7 @@ async fn process_message<P: Display + Eq + std::hash::Hash + Clone, W: Writer>(
                 }
             }
             u.state = UserState::Played(value);
-            let room_id = room.expect("should exist if user exists");
-            let room = rooms
-                .lock()
-                .await
-                .entry(room_id)
-                .or_insert_with(Default::default)
-                .clone();
+            let (room_id, room) = room.as_ref().expect("should exist if user exists");
             {
                 let mut room = room.lock().await;
                 if let Some(ref old_round) = room.round {
@@ -212,7 +196,7 @@ async fn process_message<P: Display + Eq + std::hash::Hash + Clone, W: Writer>(
                 }
                 room.users.insert(peer.clone(), u);
             }
-            send_room_update(room_id, rooms, streams).await?;
+            send_room_update(*room_id, room, streams).await?;
         }
         ClientMessage::ConfirmPlay(hash_with_data) => {
             let mut u = user.ok_or_else(|| format!("{peer} not yet in room"))?;
@@ -230,19 +214,14 @@ async fn process_message<P: Display + Eq + std::hash::Hash + Clone, W: Writer>(
                     u.state
                 ))?
             }
-            let room_id = room.expect("should exist if user exists");
-            let room: Arc<_> = rooms
-                .lock()
-                .await
-                .entry(room_id)
-                .or_insert_with(Default::default)
-                .clone();
+            let (room_id, room) = room.as_ref().expect("should exist if user exists");
+
             hash_with_data.verify(room.lock().await.round.as_ref().expect("round"))?;
 
             u.state = UserState::Confirmed(hash_with_data);
             room.lock().await.users.insert(peer.clone(), u);
 
-            send_room_update(room_id, rooms, streams).await?;
+            send_room_update(*room_id, room, streams).await?;
         }
         ClientMessage::RoundFinished { round_id } => {
             let mut u = user.ok_or_else(|| format!("{peer} not yet in room"))?;
@@ -250,14 +229,7 @@ async fn process_message<P: Display + Eq + std::hash::Hash + Clone, W: Writer>(
                 Err("not in confirmed state".to_string())?;
             }
             u.state = UserState::InRoom;
-            let room_id = room.expect("should exist if user exists");
-
-            let room: Arc<_> = rooms
-                .lock()
-                .await
-                .entry(room_id)
-                .or_insert_with(Default::default)
-                .clone();
+            let (room_id, room) = room.as_ref().expect("should exist if user exists");
             {
                 let mut room = room.lock().await;
                 room.users.insert(peer.clone(), u);
@@ -278,7 +250,7 @@ async fn process_message<P: Display + Eq + std::hash::Hash + Clone, W: Writer>(
                 }
             };
 
-            send_room_update(room_id, rooms, streams).await?;
+            send_room_update(*room_id, room, streams).await?;
         }
     };
     Ok(())
