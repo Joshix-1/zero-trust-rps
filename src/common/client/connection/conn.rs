@@ -2,7 +2,7 @@ use std::{num::NonZeroU64, ops::Div, time::Duration};
 
 use futures::future::join3;
 use tokio::{
-    sync::mpsc::{channel, unbounded_channel},
+    sync::mpsc::channel,
     time::{sleep, sleep_until, Instant},
 };
 
@@ -51,7 +51,7 @@ pub async fn run_client(
     umoves: impl AsyncChannelReceiver<SimpleUserMove> + 'static,
 ) -> Result<(), RunClientError> {
     let (smsg_send, smsg_recv) = channel::<SimplifiedServerMessage>(INTERNAL_CHANNEL_BUF_SIZE);
-    let (cmsg_send, cmsg_recv) = unbounded_channel::<ClientMessage>();
+    let (cmsg_send, cmsg_recv) = channel::<ClientMessage>(INTERNAL_CHANNEL_BUF_SIZE);
 
     let (a, b, c) = join3(
         tokio::spawn(log_result!(manage_state(
@@ -152,7 +152,10 @@ async fn manage_state(
 
                 do_move(&mut state, umove, sender.clone(), repeat.clone()).await?;
             },
-            else => return Ok(()),
+            else => {
+                log::warn!("Returning from manage_state");
+                return Ok(());
+            }
         };
     }
 }
@@ -175,6 +178,7 @@ fn update_state(
         },
         SimplifiedServerMessage::Error(error) => {
             log::error!("got error: {error:?}");
+            state.last_error = Some(error.into());
             Ok(())
         }
     }

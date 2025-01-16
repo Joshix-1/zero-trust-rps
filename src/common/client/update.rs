@@ -19,7 +19,6 @@ pub(super) fn handle_new_room_state(
     let mut old_cache_keys = state.cache.keys().copied().collect::<HashSet<_>>();
     for user in &new_room_state.users {
         old_cache_keys.remove(&user.id);
-        // TODO: Do not exit client on error!
         let id = user.id;
         match state.cache.get(&user.id) {
                         None => match user.state {

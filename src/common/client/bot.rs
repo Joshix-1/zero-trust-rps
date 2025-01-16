@@ -3,7 +3,7 @@ use std::time::Duration;
 use quinn::{Connection, VarInt};
 use rand::{thread_rng, Rng};
 use tokio::{
-    sync::mpsc::{error::SendError, unbounded_channel},
+    sync::mpsc::{channel, error::SendError},
     task::JoinError,
 };
 
@@ -78,20 +78,25 @@ async fn _run_bot(
         .await
         .map_err(|err| RunBotError::InitError(format!("{err}")))?;
 
-    let (umove_send, umove_recv) = unbounded_channel::<SimpleUserMove>();
-    let (state_send, mut state_recv) = unbounded_channel::<ClientStateView>();
+    let (umove_send, umove_recv) = channel::<SimpleUserMove>(1);
+    let (state_send, mut state_recv) = channel::<ClientStateView>(1);
 
     let jh = tokio::spawn(run_client(None, writer, reader, (), state_send, umove_recv));
 
+    let mut error = None;
     let mut last_state = RpsState::BeforeRoom;
     let mut requested_state_change = false;
 
     while let Some(state) = state_recv.recv().await {
-        if state.state != last_state {
+        log::trace!("Got new state: {state:?}");
+        // TODO on error
+        if state.state != last_state || error != state.last_error {
             requested_state_change = false;
             last_state = state.state;
+            error = state.last_error.clone();
         } else {
             let duration = Duration::from_millis(thread_rng().gen_range(500..900));
+            log::trace!("Waiting for: {duration:?}");
             tokio::time::sleep(duration).await;
         }
         if requested_state_change {
@@ -101,7 +106,7 @@ async fn _run_bot(
         match state.state {
             BeforeRoom => {
                 requested_state_change = true;
-                umove_send.send(SimpleUserMove::JoinRoom(room_id))?
+                umove_send.send(SimpleUserMove::JoinRoom(room_id)).await?
             }
             InRoom => {
                 if let Some(room) = state.room.as_ref() {
@@ -113,15 +118,15 @@ async fn _run_bot(
                             .all(|u| matches!(u.state, UserState::InRoom | UserState::Played(_)))
                         {
                             requested_state_change = true;
-                            umove_send.send(SimpleUserMove::Play(
-                                RPS_CHOICES[rand::thread_rng().gen_range(0..RPS_CHOICES.len())],
-                            ))?
+                            let choice: usize = rand::thread_rng().gen_range(0..RPS_CHOICES.len());
+                            let choice: RpsData = RPS_CHOICES[choice];
+                            umove_send.send(SimpleUserMove::Play(choice)).await?
                         }
                     } else if room.users.len() > 1 {
                         requested_state_change = true;
-                        umove_send.send(SimpleUserMove::Play(
-                            RPS_CHOICES[rand::thread_rng().gen_range(0..RPS_CHOICES.len())],
-                        ))?
+                        let choice: usize = rand::thread_rng().gen_range(0..RPS_CHOICES.len());
+                        let choice: RpsData = RPS_CHOICES[choice];
+                        umove_send.send(SimpleUserMove::Play(choice)).await?
                     }
                 }
             }
@@ -137,7 +142,7 @@ async fn _run_bot(
                             })
                         {
                             requested_state_change = true;
-                            umove_send.send(SimpleUserMove::ConfirmPlay)?
+                            umove_send.send(SimpleUserMove::ConfirmPlay).await?
                         }
                     }
                 }
@@ -152,7 +157,7 @@ async fn _run_bot(
                             .all(|u| matches!(u.state, UserState::InRoom | UserState::Confirmed(_)))
                         {
                             requested_state_change = true;
-                            umove_send.send(SimpleUserMove::BackToRoom)?
+                            umove_send.send(SimpleUserMove::BackToRoom).await?
                         }
                     }
                 }

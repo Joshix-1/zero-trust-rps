@@ -138,6 +138,7 @@ async fn run_main_loop<B: Backend>(app: &mut App, tui: &mut Tui<B>) -> DynResult
                         } else {
                             app.submit_error = Some(error);
                         }
+                        app.user_tried_to_change_state_already = false;
                     }
                 }
             }

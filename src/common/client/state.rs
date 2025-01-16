@@ -34,6 +34,7 @@ pub struct ClientState {
     pub last_server_message: Instant,
 
     pub last_play: Option<RpsData>,
+    pub last_error: Option<String>,
 }
 
 impl Default for ClientState {
@@ -48,6 +49,7 @@ impl Default for ClientState {
             last_server_message: Instant::now(),
             last_play: None,
             timed_out: false,
+            last_error: None,
         }
     }
 }
