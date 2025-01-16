@@ -162,16 +162,20 @@ async fn handle_endpoint(
                                     let mut guard = rooms.lock().await;
                                     let mut empty_keys = Vec::new();
                                     for (key, value) in guard.iter_mut() {
-                                        let removed = value.users.remove(&peer);
-                                        if value.users.is_empty() {
+                                        let mut room = value.lock().await;
+                                        let removed = room.users.remove(&peer);
+                                        if room.users.is_empty() {
+                                            if Arc::strong_count(value) > 1 {
+                                                log::error!("({key}: {value:?}) value has to high strong count");
+                                            }
                                             empty_keys.push(*key);
                                         } else if let Some(own) = removed.as_ref() {
-                                            if let Some(round) = value.round.as_ref() {
+                                            if let Some(round) = room.round.as_ref() {
                                                 if round.users.contains(&own.id) {
                                                     // TODO: improve! Current behaviour is weird
                                                     // user of round left -> round broken -> set state of all to InRoom
-                                                    value.round = None;
-                                                    for (_, user) in value.users.iter_mut() {
+                                                    room.round = None;
+                                                    for (_, user) in room.users.iter_mut() {
                                                         user.state = UserState::InRoom;
                                                     }
                                                 }

@@ -1,21 +1,22 @@
 use std::fmt::Display;
 use std::hash::Hash;
+use std::sync::Arc;
 
 use crate::common::connection::{WriteMessageError, Writer};
 use crate::common::message::ServerMessage;
 use crate::common::message::{RoomId, RoomState};
 
-use super::types::{Connections, RoomData, Rooms};
+use super::types::{ArcMut, Connections, RoomData, Rooms};
 
 pub async fn get_room_state<P: Hash>(rooms: &Rooms<P>, room_id: RoomId) -> Option<RoomState> {
-    let rooms = rooms.lock().await;
+    let room: ArcMut<RoomData<_>> = rooms.lock().await.get(&room_id)?.clone();
 
-    let room: &RoomData<_> = rooms.get(&room_id)?;
+    let room = room.lock().await;
 
     let mut users: Box<[_]> = room.users.values().copied().collect();
     let round = room.round.clone();
 
-    drop(rooms);
+    drop(room);
 
     users.sort_by_key(|u| u.id);
 
@@ -48,8 +49,9 @@ pub async fn send_room_update<P: Display + std::hash::Hash + Clone + Eq, W: Writ
         .await
         .ok_or_else(|| format!("No state for {room_id:?}"))?;
 
-    if let Some(set) = rooms.lock().await.get(&room_id) {
-        for (peer, user) in set.users.iter() {
+    let room_arc = rooms.lock().await.get(&room_id).map(Arc::clone);
+    if let Some(set) = room_arc {
+        for (peer, user) in set.lock().await.users.iter() {
             let mut guard = streams.lock().await;
             let stream = if let Some(stream) = guard.get_mut(peer) {
                 stream

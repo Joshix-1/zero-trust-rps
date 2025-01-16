@@ -1,4 +1,4 @@
-use std::fmt::Display;
+use std::{fmt::Display, sync::Arc};
 
 use uuid::Uuid;
 
@@ -118,7 +118,12 @@ async fn process_message<P: Display + Eq + std::hash::Hash + Clone, W: Writer>(
         (Some(user_id), Some(room_id)) => {
             let guard = rooms.lock().await;
             if let Some(room) = guard.get(room_id) {
-                room.users.values().find(|u| u.id == *user_id).cloned()
+                room.lock()
+                    .await
+                    .users
+                    .values()
+                    .find(|u| u.id == *user_id)
+                    .cloned()
             } else {
                 None
             }
@@ -144,7 +149,7 @@ async fn process_message<P: Display + Eq + std::hash::Hash + Clone, W: Writer>(
             if let Some(old_room_id) = room {
                 // remove from old room
                 if let Some(room) = rooms.lock().await.get_mut(old_room_id) {
-                    room.users.remove(peer);
+                    room.lock().await.users.remove(peer);
                 }
                 send_room_update(*old_room_id, rooms, streams).await?;
             }
@@ -153,6 +158,8 @@ async fn process_message<P: Display + Eq + std::hash::Hash + Clone, W: Writer>(
                 .await
                 .entry(room_id)
                 .or_insert_with(Default::default)
+                .lock()
+                .await
                 .users
                 .insert(
                     peer.clone(),
@@ -186,19 +193,25 @@ async fn process_message<P: Display + Eq + std::hash::Hash + Clone, W: Writer>(
             }
             u.state = UserState::Played(value);
             let room_id = room.expect("should exist if user exists");
-            let mut guard = rooms.lock().await;
-            let room = guard.entry(room_id).or_insert_with(Default::default);
-            if let Some(ref old_round) = room.round {
-                if *old_round != round {
-                    return Err(ProcessMessageError::Other(format!(
-                        "Expected round {old_round:?}"
-                    )));
+            let room = rooms
+                .lock()
+                .await
+                .entry(room_id)
+                .or_insert_with(Default::default)
+                .clone();
+            {
+                let mut room = room.lock().await;
+                if let Some(ref old_round) = room.round {
+                    if *old_round != round {
+                        return Err(ProcessMessageError::Other(format!(
+                            "Expected round {old_round:?}"
+                        )));
+                    }
+                } else {
+                    room.round = Some(round);
                 }
-            } else {
-                room.round = Some(round);
+                room.users.insert(peer.clone(), u);
             }
-            room.users.insert(peer.clone(), u);
-            drop(guard);
             send_room_update(room_id, rooms, streams).await?;
         }
         ClientMessage::ConfirmPlay(hash_with_data) => {
@@ -218,25 +231,16 @@ async fn process_message<P: Display + Eq + std::hash::Hash + Clone, W: Writer>(
                 ))?
             }
             let room_id = room.expect("should exist if user exists");
-            hash_with_data.verify(
-                rooms
-                    .lock()
-                    .await
-                    .entry(room_id)
-                    .or_insert_with(Default::default)
-                    .round
-                    .as_ref()
-                    .expect("round"),
-            )?;
-
-            u.state = UserState::Confirmed(hash_with_data);
-            rooms
+            let room: Arc<_> = rooms
                 .lock()
                 .await
                 .entry(room_id)
                 .or_insert_with(Default::default)
-                .users
-                .insert(peer.clone(), u);
+                .clone();
+            hash_with_data.verify(room.lock().await.round.as_ref().expect("round"))?;
+
+            u.state = UserState::Confirmed(hash_with_data);
+            room.lock().await.users.insert(peer.clone(), u);
 
             send_room_update(room_id, rooms, streams).await?;
         }
@@ -248,25 +252,31 @@ async fn process_message<P: Display + Eq + std::hash::Hash + Clone, W: Writer>(
             u.state = UserState::InRoom;
             let room_id = room.expect("should exist if user exists");
 
-            let mut guard = rooms.lock().await;
-            let room = guard.entry(room_id).or_insert_with(Default::default);
-            room.users.insert(peer.clone(), u);
-            if room.round.as_ref().map(|r| r.round_id) != Some(round_id) {
-                Err(format!(
-                    "Invalid round id, expected: {:?}",
-                    room.round.as_ref().map(|r| r.round_id)
-                ))?;
-            }
-            let round = room.round.as_ref().expect("round checked above");
-            if room
-                .users
-                .values()
-                .filter(|u| round.users.contains(&u.id))
-                .all(|u| matches!(u.state, UserState::InRoom))
+            let room: Arc<_> = rooms
+                .lock()
+                .await
+                .entry(room_id)
+                .or_insert_with(Default::default)
+                .clone();
             {
-                room.round = None;
-            }
-            drop(guard);
+                let mut room = room.lock().await;
+                room.users.insert(peer.clone(), u);
+                if room.round.as_ref().map(|r| r.round_id) != Some(round_id) {
+                    Err(format!(
+                        "Invalid round id, expected: {:?}",
+                        room.round.as_ref().map(|r| r.round_id)
+                    ))?;
+                }
+                let round = room.round.as_ref().expect("round checked above");
+                if room
+                    .users
+                    .values()
+                    .filter(|u| round.users.contains(&u.id))
+                    .all(|u| matches!(u.state, UserState::InRoom))
+                {
+                    room.round = None;
+                }
+            };
 
             send_room_update(room_id, rooms, streams).await?;
         }
