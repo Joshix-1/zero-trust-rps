@@ -8,8 +8,8 @@ use tokio::{
 };
 
 use crate::common::{
-    message::{RoomId, RpsData, UserState},
-    rps::{simple_move::SimpleUserMove, state::RpsState},
+    message::{RoomId, RpsData},
+    rps::{move_validation::validate_move, simple_move::SimpleUserMove, state::RpsState},
 };
 
 use super::{
@@ -104,66 +104,36 @@ async fn _run_bot(
         if requested_state_change {
             continue;
         }
+        if state.state == RpsState::InRoom
+            && state
+                .room
+                .as_ref()
+                .map(|room| room.users.len())
+                .unwrap_or(0)
+                <= 1
+        {
+            continue; // do not do anything if we are alone in room
+        }
         use super::super::rps::state::RpsState::*;
-        match state.state {
-            BeforeRoom => {
-                requested_state_change = true;
-                umove_send.send(SimpleUserMove::JoinRoom(room_id)).await?
-            }
+        let bot_move = match state.state {
+            BeforeRoom => SimpleUserMove::JoinRoom(room_id),
             InRoom => {
-                if let Some(room) = state.room.as_ref() {
-                    if let Some(round) = room.round.as_ref() {
-                        if room
-                            .users
-                            .iter()
-                            .filter(|u| round.users.contains(&u.id))
-                            .all(|u| matches!(u.state, UserState::InRoom | UserState::Played(_)))
-                        {
-                            requested_state_change = true;
-                            let choice: usize = rand::thread_rng().gen_range(0..RPS_CHOICES.len());
-                            let choice: RpsData = RPS_CHOICES[choice];
-                            umove_send.send(SimpleUserMove::Play(choice)).await?
-                        }
-                    } else if room.users.len() > 1 {
-                        requested_state_change = true;
-                        let choice: usize = rand::thread_rng().gen_range(0..RPS_CHOICES.len());
-                        let choice: RpsData = RPS_CHOICES[choice];
-                        umove_send.send(SimpleUserMove::Play(choice)).await?
-                    }
-                }
+                let choice: usize = rand::thread_rng().gen_range(0..RPS_CHOICES.len());
+                SimpleUserMove::Play(RPS_CHOICES[choice])
             }
-            Played => {
-                if let Some(room) = state.room.as_ref() {
-                    if let Some(round) = room.round.as_ref() {
-                        if room
-                            .users
-                            .iter()
-                            .filter(|u| round.users.contains(&u.id))
-                            .all(|u| {
-                                matches!(u.state, UserState::Played(_) | UserState::Confirmed(_))
-                            })
-                        {
-                            requested_state_change = true;
-                            umove_send.send(SimpleUserMove::ConfirmPlay).await?
-                        }
-                    }
-                }
-            }
-            Confirmed => {
-                if let Some(room) = state.room.as_ref() {
-                    if let Some(round) = room.round.as_ref() {
-                        if room
-                            .users
-                            .iter()
-                            .filter(|u| round.users.contains(&u.id))
-                            .all(|u| matches!(u.state, UserState::InRoom | UserState::Confirmed(_)))
-                        {
-                            requested_state_change = true;
-                            umove_send.send(SimpleUserMove::BackToRoom).await?
-                        }
-                    }
-                }
-            }
+            Played => SimpleUserMove::ConfirmPlay,
+            Confirmed => SimpleUserMove::BackToRoom,
+        };
+
+        if let Ok(()) = validate_move(
+            state.user,
+            &bot_move,
+            state.room.iter().flat_map(|room| room.users.iter()),
+            state.room.as_ref().and_then(|room| room.round.as_ref()),
+        ) {
+            requested_state_change = true;
+            log::trace!("{} doing move {bot_move:?}", state.user);
+            umove_send.send(bot_move).await?
         }
     }
 
