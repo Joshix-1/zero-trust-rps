@@ -22,3 +22,9 @@ impl<K: Hash> Default for RoomData<K> {
         }
     }
 }
+
+impl<'a, K: Hash> From<(&'a K, &'a User)> for crate::common::rps::move_validation::UserState {
+    fn from((_, user): (&'a K, &'a User)) -> Self {
+        user.into()
+    }
+}

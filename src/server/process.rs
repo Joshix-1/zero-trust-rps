@@ -8,6 +8,10 @@ use crate::{
         connection::{GetNextMessageError, Reader, WriteMessageError, Writer},
         constants::CRATE_VERSION,
         message::{ClientMessage, RoomId, ServerMessage, User, UserState, PROTOCOL_VERSION},
+        rps::{
+            move_kind::UserMoveKind,
+            move_validation::{validate_move, MoveValidationError},
+        },
     },
     server::utils::send_room_update,
 };
@@ -73,6 +77,7 @@ pub(crate) async fn process<P: Display + Eq + std::hash::Hash + Clone, Conn: Rea
                 | ProcessMessageError::SendRoomUpdateErr(SendRoomUpdateError::Other(err)) => {
                     Some(err)
                 }
+                ProcessMessageError::InvalidMove(err) => Some(format!("{err}")), // TODO: typed response instead of string
             },
         };
         if let Some(error) = error {
@@ -97,6 +102,8 @@ pub enum ProcessMessageError {
     WriteMsgErr(#[from] WriteMessageError),
     #[error("{}", .0)]
     SendRoomUpdateErr(#[from] SendRoomUpdateError),
+    #[error("Invalid move: {}", .0)]
+    InvalidMove(#[from] MoveValidationError),
     #[error("{}", .0)]
     Other(String),
 }
@@ -125,6 +132,9 @@ async fn process_message<P: Display + Eq + std::hash::Hash + Clone, W: Writer>(
             .cloned(),
         _ => None,
     };
+
+    let move_kind = UserMoveKind::from_client_message(&message);
+
     let _: () = match message {
         ClientMessage::Ping { c } => {
             streams
@@ -146,19 +156,32 @@ async fn process_message<P: Display + Eq + std::hash::Hash + Clone, W: Writer>(
                 room.lock().await.users.remove(peer);
                 send_room_update(*id, room, streams).await?;
             }
+
             let saved_room = rooms
                 .lock()
                 .await
                 .entry(room_id)
                 .or_insert_with(Default::default)
                 .clone();
-            saved_room.lock().await.users.insert(
-                peer.clone(),
-                User {
-                    id: uuid,
-                    state: UserState::InRoom,
-                },
-            );
+
+            {
+                let mut room = saved_room.lock().await;
+
+                validate_move(
+                    uuid,
+                    move_kind.expect("is move"),
+                    room.users.iter(),
+                    room.round.as_ref(),
+                )?;
+
+                room.users.insert(
+                    peer.clone(),
+                    User {
+                        id: uuid,
+                        state: UserState::InRoom,
+                    },
+                );
+            };
             *room = Some((room_id, saved_room.clone()));
             *user_id = Some(uuid);
             log::info!("User {uuid} joined {room_id}");
@@ -167,25 +190,16 @@ async fn process_message<P: Display + Eq + std::hash::Hash + Clone, W: Writer>(
         ClientMessage::Play { value, round } => {
             round.validate()?;
             let mut u = user.ok_or_else(|| format!("{peer} not yet in room"))?;
-            if !round.users.contains(&u.id) {
-                Err(format!("User {u:?} not in {round:?}"))?
-            }
-            match u.state {
-                UserState::InRoom => (),
-                UserState::Played(hash) => {
-                    if hash != value {
-                        Err("Tried to play different hash while in Played state".to_string())?;
-                    }
-                    return Ok(());
-                }
-                UserState::Confirmed(_) => {
-                    Err("Tried to play while in Confirmed state".to_string())?
-                }
-            }
-            u.state = UserState::Played(value);
             let (room_id, room) = room.as_ref().expect("should exist if user exists");
             {
                 let mut room = room.lock().await;
+                validate_move(
+                    u.id,
+                    move_kind.expect("is move"),
+                    room.users.iter(),
+                    room.round.as_ref(),
+                )?;
+                u.state = UserState::Played(value);
                 if let Some(ref old_round) = room.round {
                     if *old_round != round {
                         return Err(ProcessMessageError::Other(format!(
@@ -209,30 +223,36 @@ async fn process_message<P: Display + Eq + std::hash::Hash + Clone, W: Writer>(
                         hash.as_ref()
                     ))?
                 }
-            } else {
-                Err(format!(
-                    "User tried to confirm play when state was {:?}",
-                    u.state
-                ))?
             }
             let (room_id, room) = room.as_ref().expect("should exist if user exists");
+            {
+                let mut room = room.lock().await;
+                validate_move(
+                    u.id,
+                    move_kind.expect("is move"),
+                    room.users.iter(),
+                    room.round.as_ref(),
+                )?;
+                hash_with_data.verify(room.round.as_ref().expect("round"))?;
 
-            hash_with_data.verify(room.lock().await.round.as_ref().expect("round"))?;
-
-            u.state = UserState::Confirmed(hash_with_data);
-            room.lock().await.users.insert(peer.clone(), u);
+                u.state = UserState::Confirmed(hash_with_data);
+                room.users.insert(peer.clone(), u);
+            };
 
             send_room_update(*room_id, room, streams).await?;
         }
         ClientMessage::RoundFinished { round_id } => {
             let mut u = user.ok_or_else(|| format!("{peer} not yet in room"))?;
-            if !matches!(u.state, UserState::Confirmed(_)) {
-                Err("not in confirmed state".to_string())?;
-            }
-            u.state = UserState::InRoom;
             let (room_id, room) = room.as_ref().expect("should exist if user exists");
             {
                 let mut room = room.lock().await;
+                validate_move(
+                    u.id,
+                    move_kind.expect("is move"),
+                    room.users.iter(),
+                    room.round.as_ref(),
+                )?;
+                u.state = UserState::InRoom;
                 room.users.insert(peer.clone(), u);
                 if room.round.as_ref().map(|r| r.round_id) != Some(round_id) {
                     Err(format!(
