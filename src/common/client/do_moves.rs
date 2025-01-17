@@ -1,7 +1,9 @@
 use crate::common::{
     blake3::Blake3Hash as _,
     message::{ClientMessage, Hash, HashWithData, Round},
-    rps::{move_validation::validate_move, simple_move::SimpleUserMove},
+    rps::{
+        move_validation::validate_move, simple_move::SimpleUserMove, state::UserMoveMethods as _,
+    },
     utils::hash_users,
 };
 
@@ -33,7 +35,7 @@ pub async fn do_move(
 ) -> Result<(), MoveError> {
     if let Err(error) = validate_move(
         state.user,
-        umove,
+        &umove,
         state.room.iter().flat_map(|room| room.users.iter()),
         state.room.as_ref().and_then(|room| room.round.as_ref()),
     ) {

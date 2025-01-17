@@ -28,6 +28,7 @@ pub enum ProcessError {
     #[error("{}", .0)]
     Other(String),
 }
+
 impl From<String> for ProcessError {
     fn from(value: String) -> Self {
         ProcessError::Other(value)

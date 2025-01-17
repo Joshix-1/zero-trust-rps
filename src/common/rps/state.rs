@@ -17,3 +17,9 @@ impl From<UserState> for RpsState {
         }
     }
 }
+
+pub trait UserMoveMethods {
+    fn allowed_state(&self) -> RpsState;
+
+    fn resulting_state(&self) -> RpsState;
+}

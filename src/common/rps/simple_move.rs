@@ -1,6 +1,6 @@
 use crate::common::message::{RoomId, RpsData};
 
-use super::state::RpsState;
+use super::{move_kind::UserMoveKind, state::UserMoveMethods};
 
 #[derive(Clone, Copy, Debug)]
 pub enum SimpleUserMove {
@@ -10,22 +10,23 @@ pub enum SimpleUserMove {
     BackToRoom,
 }
 
-impl SimpleUserMove {
-    pub fn allowed_state(&self) -> RpsState {
-        match self {
-            SimpleUserMove::JoinRoom(_) => RpsState::BeforeRoom,
-            SimpleUserMove::Play(_) => RpsState::InRoom,
-            SimpleUserMove::ConfirmPlay => RpsState::Played,
-            SimpleUserMove::BackToRoom => RpsState::Confirmed,
+impl From<&SimpleUserMove> for UserMoveKind {
+    fn from(value: &SimpleUserMove) -> Self {
+        match value {
+            SimpleUserMove::JoinRoom(_) => UserMoveKind::JoinRoom,
+            SimpleUserMove::Play(_) => UserMoveKind::Play,
+            SimpleUserMove::ConfirmPlay => UserMoveKind::ConfirmPlay,
+            SimpleUserMove::BackToRoom => UserMoveKind::BackToRoom,
         }
     }
+}
 
-    pub fn resulting_state(&self) -> RpsState {
-        match self {
-            SimpleUserMove::JoinRoom(_) => RpsState::InRoom,
-            SimpleUserMove::Play(_) => RpsState::Played,
-            SimpleUserMove::ConfirmPlay => RpsState::Confirmed,
-            SimpleUserMove::BackToRoom => RpsState::InRoom,
-        }
+impl UserMoveMethods for SimpleUserMove {
+    fn allowed_state(&self) -> super::state::RpsState {
+        Into::<UserMoveKind>::into(self).allowed_state()
+    }
+
+    fn resulting_state(&self) -> super::state::RpsState {
+        Into::<UserMoveKind>::into(self).resulting_state()
     }
 }

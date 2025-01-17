@@ -1,8 +1,8 @@
 use uuid::Uuid;
 
-use crate::common::message::Round;
+use crate::common::{message::Round, rps::state::UserMoveMethods as _};
 
-use super::{simple_move::SimpleUserMove, state::RpsState};
+use super::{move_kind::UserMoveKind, state::RpsState};
 
 pub struct UserState {
     pub user_id: Uuid,
@@ -33,13 +33,15 @@ pub enum MoveValidationError {
 
 pub fn validate_move(
     user_id: Uuid,
-    move_data: SimpleUserMove,
+    move_kind: impl Into<UserMoveKind>,
     users: impl IntoIterator<Item = impl Into<UserState>>,
     round: Option<&Round>,
 ) -> Result<(), MoveValidationError> {
     use MoveValidationError::*;
 
-    if matches!(move_data, SimpleUserMove::JoinRoom(_)) {
+    let move_kind: UserMoveKind = move_kind.into();
+
+    if matches!(move_kind, UserMoveKind::JoinRoom) {
         // JoinRoom is only not allowed if a user with that id already is in room
         if users
             .into_iter()
@@ -53,9 +55,9 @@ pub fn validate_move(
     } else if round.is_some_and(|round| !round.users.contains(&user_id)) {
         Err(UserNotInRound) // User cannot move
     } else {
-        let allowed_state = move_data.allowed_state();
+        let allowed_state = move_kind.allowed_state();
         let mut users = users.into_iter().map(Into::<UserState>::into);
-        let others_allowed_states: [_; 2] = [allowed_state, move_data.resulting_state()];
+        let others_allowed_states: [_; 2] = [allowed_state, move_kind.resulting_state()];
         if let Some(round) = round {
             for user in users {
                 if user.user_id == user_id {
