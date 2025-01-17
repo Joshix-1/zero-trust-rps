@@ -1,7 +1,7 @@
 use crate::common::{
     blake3::Blake3Hash as _,
     message::{ClientMessage, Hash, HashWithData, Round},
-    rps::{move_validation::move_is_allowed, simple_move::SimpleUserMove},
+    rps::{move_validation::validate_move, simple_move::SimpleUserMove},
     utils::hash_users,
 };
 
@@ -31,14 +31,14 @@ pub async fn do_move(
     sender: impl AsyncChannelSender<ClientMessage>,
     answer: impl AsyncChannelSender<SimplifiedServerMessage>,
 ) -> Result<(), MoveError> {
-    if !move_is_allowed(
+    if let Err(error) = validate_move(
         state.user,
         umove,
         state.room.iter().flat_map(|room| room.users.iter()),
         state.room.as_ref().and_then(|room| room.round.as_ref()),
     ) {
         let message = format!(
-            "Tried to play {umove:?} even though, state is {:?} and not {:?}",
+            "Could not do move: {error}. Tried to play {umove:?}, state is {:?} and should be {:?}",
             state.state,
             umove.allowed_state(),
         );
