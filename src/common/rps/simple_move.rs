@@ -19,4 +19,13 @@ impl SimpleUserMove {
             SimpleUserMove::BackToRoom => RpsState::Confirmed,
         }
     }
+
+    pub fn resulting_state(&self) -> RpsState {
+        match self {
+            SimpleUserMove::JoinRoom(_) => RpsState::InRoom,
+            SimpleUserMove::Play(_) => RpsState::Played,
+            SimpleUserMove::ConfirmPlay => RpsState::Confirmed,
+            SimpleUserMove::BackToRoom => RpsState::InRoom,
+        }
+    }
 }
