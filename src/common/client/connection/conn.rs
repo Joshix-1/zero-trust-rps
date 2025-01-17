@@ -11,12 +11,12 @@ use crate::{
         client::{
             channel::{AsyncChannelReceiver, AsyncChannelSender, SendError},
             do_moves::{do_move, MoveError},
-            simple_move::SimpleUserMove,
             state::{ClientState, ClientStateView},
             update::handle_new_room_state,
         },
         connection::{Reader, WriteMessageError, Writer},
         message::ClientMessage,
+        rps::simple_move::SimpleUserMove,
     },
     log_result,
 };

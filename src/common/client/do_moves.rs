@@ -1,13 +1,13 @@
 use crate::common::{
     blake3::Blake3Hash as _,
     message::{ClientMessage, Hash, HashWithData, Round},
+    rps::simple_move::SimpleUserMove,
     utils::hash_users,
 };
 
 use super::{
     channel::{AsyncChannelSender, SendError},
     connection::read::SimplifiedServerMessage,
-    simple_move::SimpleUserMove,
     state::ClientState,
 };
 

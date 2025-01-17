@@ -4,12 +4,10 @@ use tui_input::Input;
 use uuid::Uuid;
 
 use crate::common::{
-    client::{
-        channel::SendError,
-        simple_move::SimpleUserMove,
-        state::{ClientStateView, RpsState},
-    },
+    client::{channel::SendError, state::ClientStateView},
     message::{HashWithData, RpsData, UserState},
+    rps::simple_move::SimpleUserMove,
+    rps::state::RpsState,
 };
 
 use super::ClientOptions;

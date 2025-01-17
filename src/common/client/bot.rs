@@ -7,15 +7,17 @@ use tokio::{
     task::JoinError,
 };
 
-use crate::common::message::{RoomId, RpsData, UserState};
+use crate::common::{
+    message::{RoomId, RpsData, UserState},
+    rps::{simple_move::SimpleUserMove, state::RpsState},
+};
 
 use super::{
     connection::{
         conn::{run_client, RunClientError},
         init::initialize_connection,
     },
-    simple_move::SimpleUserMove,
-    state::{ClientStateView, RpsState},
+    state::ClientStateView,
 };
 
 #[allow(unused)]
@@ -102,7 +104,7 @@ async fn _run_bot(
         if requested_state_change {
             continue;
         }
-        use super::state::RpsState::*;
+        use super::super::rps::state::RpsState::*;
         match state.state {
             BeforeRoom => {
                 requested_state_change = true;

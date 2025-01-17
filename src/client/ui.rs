@@ -8,8 +8,8 @@ use ratatui::{
 use uuid::Uuid;
 
 use crate::common::{
-    client::state::RpsState,
     hex::{parse_ascii_hex_digit, HEX_DIGITS},
+    rps::state::RpsState,
 };
 
 use super::app::App;

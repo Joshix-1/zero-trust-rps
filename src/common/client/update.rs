@@ -1,8 +1,8 @@
 use std::collections::HashSet;
 
 use crate::common::{
-    client::state::RpsState,
     message::{RoomState, UserState},
+    rps::state::RpsState,
     utils::get_random_bytes,
 };
 

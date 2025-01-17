@@ -1,6 +1,6 @@
 use crate::{
     client::ui::MIN_ROOM_CODE_LEN,
-    common::{client::simple_move::SimpleUserMove, message::RpsData, result::DynResult},
+    common::{message::RpsData, result::DynResult, rps::simple_move::SimpleUserMove},
 };
 
 use super::app::App;
@@ -49,7 +49,7 @@ pub async fn handle_confirm_action(app: &mut App) -> DynResult<()> {
 
     app.submit_error = None;
 
-    use crate::common::client::state::RpsState::*;
+    use crate::common::rps::state::RpsState::*;
     match app.client_state.state {
         BeforeRoom => {
             if app.input.value().len() < MIN_ROOM_CODE_LEN {

@@ -6,18 +6,11 @@ use crate::common::{
     blake3::B3Key,
     immutable::Immutable,
     message::{HashWithData, RoomState, RpsData, UserState},
+    rps::state::RpsState,
     utils::get_random_bytes,
 };
 
 pub type ClientStateView = Box<Immutable<ClientState>>;
-
-#[derive(Debug, PartialEq, Eq, Clone, Copy)]
-pub enum RpsState {
-    BeforeRoom,
-    InRoom,
-    Played,
-    Confirmed,
-}
 
 #[derive(Debug, Clone)]
 pub struct ClientState {

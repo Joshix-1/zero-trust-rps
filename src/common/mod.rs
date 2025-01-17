@@ -9,5 +9,6 @@ pub mod ip_display;
 pub mod logging;
 pub mod message;
 pub mod result;
+pub mod rps;
 pub mod tls_debug;
 pub mod utils;
