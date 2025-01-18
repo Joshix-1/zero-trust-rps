@@ -31,6 +31,7 @@ pub enum MoveValidationError {
     OtherHasWrongState,
 }
 
+#[inline]
 pub fn validate_move(
     user_id: Uuid,
     move_kind: impl Into<UserMoveKind>,

@@ -3,7 +3,6 @@ use crate::common::message::ClientMessage;
 use super::state::{RpsState, UserMoveMethods};
 
 #[repr(u8)]
-#[derive(Clone, Copy)]
 pub enum UserMoveKind {
     JoinRoom,
     Play,
@@ -12,6 +11,7 @@ pub enum UserMoveKind {
 }
 
 impl UserMoveMethods for UserMoveKind {
+    #[inline]
     fn allowed_state(&self) -> RpsState {
         use UserMoveKind::*;
         match self {
@@ -22,6 +22,7 @@ impl UserMoveMethods for UserMoveKind {
         }
     }
 
+    #[inline]
     fn resulting_state(&self) -> RpsState {
         use UserMoveKind::*;
         match self {
