@@ -56,7 +56,10 @@ pub async fn create_quic_connection(
     } else if cfg!(target_os = "android") {
         // Do not use platform verifier as that requires java
         let mut certs = RootCertStore::empty();
-        certs.add_parsable_certificates(rustls_native_certs::load_native_certs()?.into_iter());
+        certs.add_parsable_certificates(
+            // TODO: maybe improve error handling here, but it's just android
+            rustls_native_certs::load_native_certs().expect("loading certs should work"),
+        );
         ClientConfig::with_root_certificates(Arc::new(certs))?
     } else {
         ClientConfig::with_platform_verifier()
