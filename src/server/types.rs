@@ -1,8 +1,12 @@
 use std::{collections::HashMap, hash::Hash, sync::Arc};
 
 use tokio::sync::Mutex;
+use uuid::Uuid;
 
-use crate::common::message::{RoomId, Round, User};
+use crate::common::{
+    message::{RoomId, Round, User},
+    rps::{move_kind::UserMoveKind, move_validation},
+};
 
 pub(crate) type ArcMut<T> = Arc<Mutex<T>>;
 pub(crate) type Connections<K, Conn> = ArcMut<HashMap<K, Conn>>;
@@ -23,8 +27,12 @@ impl<K: Hash> Default for RoomData<K> {
     }
 }
 
-impl<'a, K: Hash> From<(&'a K, &'a User)> for crate::common::rps::move_validation::UserState {
-    fn from((_, user): (&'a K, &'a User)) -> Self {
-        user.into()
+impl<K: Hash> RoomData<K> {
+    pub fn validate_move(
+        &self,
+        user_id: Uuid,
+        move_kind: UserMoveKind,
+    ) -> Result<(), move_validation::MoveValidationError> {
+        move_validation::validate_move(user_id, move_kind, self.users.values(), self.round.as_ref())
     }
 }

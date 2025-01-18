@@ -8,10 +8,7 @@ use crate::{
         connection::{GetNextMessageError, Reader, WriteMessageError, Writer},
         constants::CRATE_VERSION,
         message::{ClientMessage, RoomId, ServerMessage, User, UserState, PROTOCOL_VERSION},
-        rps::{
-            move_kind::UserMoveKind,
-            move_validation::{validate_move, MoveValidationError},
-        },
+        rps::{move_kind::UserMoveKind, move_validation::MoveValidationError},
     },
     server::utils::send_room_update,
 };
@@ -167,12 +164,7 @@ async fn process_message<P: Display + Eq + std::hash::Hash + Clone, W: Writer>(
             {
                 let mut room = saved_room.lock().await;
 
-                validate_move(
-                    uuid,
-                    move_kind.expect("is move"),
-                    room.users.iter(),
-                    room.round.as_ref(),
-                )?;
+                room.validate_move(uuid, move_kind.expect("is move"))?;
 
                 room.users.insert(
                     peer.clone(),
@@ -193,12 +185,7 @@ async fn process_message<P: Display + Eq + std::hash::Hash + Clone, W: Writer>(
             let (room_id, room) = room.as_ref().expect("should exist if user exists");
             {
                 let mut room = room.lock().await;
-                validate_move(
-                    u.id,
-                    move_kind.expect("is move"),
-                    room.users.iter(),
-                    room.round.as_ref(),
-                )?;
+                room.validate_move(u.id, move_kind.expect("is move"))?;
                 u.state = UserState::Played(value);
                 if let Some(ref old_round) = room.round {
                     if *old_round != round {
@@ -227,12 +214,7 @@ async fn process_message<P: Display + Eq + std::hash::Hash + Clone, W: Writer>(
             let (room_id, room) = room.as_ref().expect("should exist if user exists");
             {
                 let mut room = room.lock().await;
-                validate_move(
-                    u.id,
-                    move_kind.expect("is move"),
-                    room.users.iter(),
-                    room.round.as_ref(),
-                )?;
+                room.validate_move(u.id, move_kind.expect("is move"))?;
                 hash_with_data.verify(room.round.as_ref().expect("round"))?;
 
                 u.state = UserState::Confirmed(hash_with_data);
@@ -246,12 +228,7 @@ async fn process_message<P: Display + Eq + std::hash::Hash + Clone, W: Writer>(
             let (room_id, room) = room.as_ref().expect("should exist if user exists");
             {
                 let mut room = room.lock().await;
-                validate_move(
-                    u.id,
-                    move_kind.expect("is move"),
-                    room.users.iter(),
-                    room.round.as_ref(),
-                )?;
+                room.validate_move(u.id, move_kind.expect("is move"))?;
                 u.state = UserState::InRoom;
                 room.users.insert(peer.clone(), u);
                 if room.round.as_ref().map(|r| r.round_id) != Some(round_id) {
