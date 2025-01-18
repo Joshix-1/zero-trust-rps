@@ -10,7 +10,7 @@ macro_rules! log_result {
                     Ok(value)
                 }
                 Err(error) => {
-                    log::warn!("{NAME} failed with: {error:?}");
+                    log::error!("{NAME} failed with: {error}");
 
                     Err(error)
                 }
