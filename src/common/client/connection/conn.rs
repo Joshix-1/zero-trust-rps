@@ -26,8 +26,6 @@ use super::{
     write::send_messages,
 };
 
-const INTERNAL_CHANNEL_BUF_SIZE: usize = 1;
-
 #[derive(thiserror::Error, Debug)]
 #[allow(clippy::enum_variant_names)]
 pub enum RunClientError {
@@ -50,8 +48,8 @@ pub async fn run_client(
     states: impl AsyncChannelSender<ClientStateView> + 'static,
     umoves: impl AsyncChannelReceiver<SimpleUserMove> + 'static,
 ) -> Result<(), RunClientError> {
-    let (smsg_send, smsg_recv) = channel::<SimplifiedServerMessage>(INTERNAL_CHANNEL_BUF_SIZE);
-    let (cmsg_send, cmsg_recv) = channel::<ClientMessage>(INTERNAL_CHANNEL_BUF_SIZE);
+    let (smsg_send, smsg_recv) = channel::<SimplifiedServerMessage>(1);
+    let (cmsg_send, cmsg_recv) = channel::<ClientMessage>(1);
 
     let (a, b, c) = join3(
         tokio::spawn(log_result!(manage_state(

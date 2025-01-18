@@ -1,9 +1,10 @@
 #[macro_export]
 macro_rules! log_result {
-    ($expression:expr) => {
+    ($expression:expr) => {{
+        const NAME: &str = stringify!($expression).trim_ascii();
+        let future = $expression;
         async move {
-            const NAME: &str = stringify!($expression).trim_ascii();
-            match ($expression).await {
+            match future.await {
                 Ok(value) => {
                     log::trace!("{NAME} returned: {value:?}");
 
@@ -16,5 +17,5 @@ macro_rules! log_result {
                 }
             }
         }
-    };
+    }};
 }
