@@ -27,12 +27,12 @@ enum Commands {
 fn main() -> std::process::ExitCode {
     let cli = Cli::parse();
 
-    match &cli.command {
+    match cli.command {
         Commands::Server(opts) => {
             print_error::<false, _>(run(server::server_main(module_path!(), opts)))
         }
         Commands::Client(opts) => {
-            print_error::<true, _>(run(client::client_main(module_path!(), opts)))
+            print_error::<true, _>(run(client::client_main(module_path!(), &opts)))
         }
     }
 }

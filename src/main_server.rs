@@ -9,5 +9,5 @@ mod server;
 fn main() -> std::process::ExitCode {
     let options = ServerOptions::parse();
 
-    print_error::<false, _>(run(server::server_main(module_path!(), &options)))
+    print_error::<false, _>(run(server::server_main(module_path!(), options)))
 }

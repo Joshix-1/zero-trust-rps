@@ -1,11 +1,9 @@
 use futures::future::{join, join_all};
-use notify::Watcher as _;
 use quinn::{Endpoint, SendStream, VarInt};
 use std::collections::HashMap;
-use std::fs::canonicalize;
 use std::net::{IpAddr, SocketAddr};
+use std::sync::atomic::{self, AtomicBool};
 use std::sync::Arc;
-use std::time::Duration;
 use tokio::sync::Mutex;
 use tokio::task::{self, JoinHandle};
 
@@ -19,11 +17,12 @@ use crate::common::result::DynResult;
 use super::bot::server_run_bots;
 use super::options::ServerOptions;
 use super::process::process;
+use super::signals::{run_and_configure_signals, SignalHandler};
 use super::sockets::create_server_config;
 use super::types::{Connections, Rooms};
 use super::utils::send_room_update;
 
-pub async fn main(module: &'static str, options: &ServerOptions) -> DynResult<()> {
+pub async fn main(module: &'static str, options: ServerOptions) -> DynResult<()> {
     configure_logging(module)?;
 
     let streams = Arc::new(Mutex::new(HashMap::new()));
@@ -32,7 +31,7 @@ pub async fn main(module: &'static str, options: &ServerOptions) -> DynResult<()
     let mut local_addrs: Vec<SocketAddr> = vec![];
     let mut endpoints: Vec<Arc<Endpoint>> = vec![];
 
-    let futures = super::sockets::listen(options)
+    let futures = super::sockets::listen(&options)
         .await?
         .into_iter()
         .map(|endpoint| {
@@ -53,60 +52,18 @@ pub async fn main(module: &'static str, options: &ServerOptions) -> DynResult<()
         })
         .collect::<Vec<_>>();
 
-    let _watcher = if let Some(path) = options.private_pem.as_ref() {
-        // TODO: reload on signal. PollWatcher is bad
-        endpoints.shrink_to_fit();
-        let path = canonicalize(path)?;
-        let path_clone = path.clone();
-        let options = options.clone();
-        // TODO: PollWatcher is bad, but it works even when removing the file
-        let mut watcher = notify::PollWatcher::new(
-            move |event: Result<notify::Event, _>| match event {
-                Ok(event) => {
-                    if !event.paths.contains(&path_clone) {
-                        return;
-                    }
-                    if !(event.kind.is_modify() || event.kind.is_create()) {
-                        return;
-                    }
-                    log::debug!("Got modify notify events: {event:?}");
-                    match create_server_config(&options) {
-                        Ok(server_config) => {
-                            for endpoint in &endpoints {
-                                endpoint.set_server_config(Some(server_config.clone()));
-                                log::debug!(
-                                    "Updated server config for endpoint: {:?}",
-                                    endpoint.local_addr()
-                                );
-                            }
-                        }
-                        Err(err) => {
-                            log::error!("Error while trying to create server config: {err:?}")
-                        }
-                    }
-                }
-                Err(err) => log::error!("notify error: {err:?}"),
-            },
-            notify::Config::default()
-                .with_compare_contents(false)
-                .with_poll_interval(Duration::from_secs(100)), // certs do not need to change often
-        )?;
-        watcher.watch(&path, notify::RecursiveMode::NonRecursive)?;
-
-        log::debug!("watching {path:?}");
-
-        Some(watcher) // keep reference alive!
-    } else {
-        drop(endpoints);
-        None
-    };
+    let shutdown = run_and_configure_signals(SignalHandlerImpl {
+        endpoints,
+        options: options.clone(),
+        shutdown_event: Default::default(),
+    })?;
 
     let results = if let Some(addr) = local_addrs.into_iter().next() {
         let ip = match addr.ip() {
             IpAddr::V4(_) => LOCALHOST4,
             IpAddr::V6(_) => LOCALHOST6,
         };
-        join(server_run_bots(ip, options), join_all(futures))
+        join(server_run_bots(ip, &options), join_all(futures))
             .await
             .1
     } else {
@@ -120,7 +77,39 @@ pub async fn main(module: &'static str, options: &ServerOptions) -> DynResult<()
         }
     }
 
+    shutdown.await?;
+
     Ok(())
+}
+
+struct SignalHandlerImpl {
+    endpoints: Vec<Arc<Endpoint>>,
+    options: ServerOptions,
+    shutdown_event: Arc<AtomicBool>,
+}
+
+impl SignalHandler for SignalHandlerImpl {
+    async fn shutdown(&self) {
+        log::info!("Shutting down!");
+        self.shutdown_event.store(true, atomic::Ordering::Relaxed);
+    }
+
+    async fn reload_config(&self) {
+        match create_server_config(&self.options) {
+            Ok(server_config) => {
+                for endpoint in &self.endpoints {
+                    endpoint.set_server_config(Some(server_config.clone()));
+                    log::debug!(
+                        "Updated server config for endpoint: {:?}",
+                        endpoint.local_addr()
+                    );
+                }
+            }
+            Err(err) => {
+                log::error!("Error while trying to create server config: {err:?}")
+            }
+        }
+    }
 }
 
 async fn handle_endpoint(

@@ -35,7 +35,7 @@ client = [
     "dep:rustls-native-certs",
     "dep:tui-input",
 ]
-server = ["_cli", "dep:notify"]
+server = ["_cli", "dep:signal-hook-tokio", "dep:signal-hook"]
 _cli = ["dep:clap", "dep:shadow-rs", "dep:stderrlog"]
 
 [dependencies]
@@ -82,7 +82,11 @@ ratatui = { version = "0.29.0", optional = true, features = [
 rustls-native-certs = { version = "0.8.1", optional = true }
 tui-input = { version = "0.11.1", optional = true }
 # server
-notify = { version = "8.0.0", default-features = false, optional = true }
+signal-hook = { version = "0.3.17", default-features = false, optional = true }
+signal-hook-tokio = { version = "0.3.1", default-features = false, optional = true, features = [
+    "futures-v0_3",
+] }
+
 
 [build-dependencies]
 shadow-rs = { version = "0.37.0", optional = true }
