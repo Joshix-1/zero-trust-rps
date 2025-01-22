@@ -2,7 +2,6 @@ use futures::future::{join, join_all};
 use quinn::{Endpoint, SendStream, VarInt};
 use std::collections::HashMap;
 use std::net::{IpAddr, SocketAddr};
-use std::sync::atomic::{self, AtomicBool};
 use std::sync::Arc;
 use tokio::sync::Mutex;
 use tokio::task::{self, JoinHandle};
@@ -55,7 +54,6 @@ pub async fn main(module: &'static str, options: ServerOptions) -> DynResult<()>
     let shutdown = run_and_configure_signals(SignalHandlerImpl {
         endpoints,
         options: options.clone(),
-        shutdown_event: Default::default(),
     })?;
 
     let results = if let Some(addr) = local_addrs.into_iter().next() {
@@ -85,14 +83,13 @@ pub async fn main(module: &'static str, options: ServerOptions) -> DynResult<()>
 struct SignalHandlerImpl {
     endpoints: Vec<Arc<Endpoint>>,
     options: ServerOptions,
-    shutdown_event: Arc<AtomicBool>,
 }
 
 impl SignalHandler for SignalHandlerImpl {
-    async fn shutdown(&self) {
-        log::info!("Shutting down!");
-        self.shutdown_event.store(true, atomic::Ordering::Relaxed);
-    }
+    // async fn shutdown(&self) {
+    //     log::info!("Shutting down!");
+    //     self.shutdown_event.store(true, atomic::Ordering::Relaxed);
+    // }
 
     async fn reload_config(&self) {
         match create_server_config(&self.options) {

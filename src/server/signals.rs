@@ -1,7 +1,7 @@
 use std::{ffi::c_int, future::Future};
 
 use futures::StreamExt as _;
-use signal_hook::consts::signal::{SIGHUP, SIGINT, SIGQUIT, SIGTERM};
+use signal_hook::consts::signal::SIGHUP;
 use signal_hook_tokio::Signals;
 use tokio::task::JoinError;
 
@@ -14,14 +14,14 @@ async fn handle_signals(mut signals: Signals, handler: impl SignalHandler) {
     while let Some(signal) = signals.next().await {
         match signal {
             SIGHUP => handler.reload_config().await,
-            SIGTERM | SIGINT | SIGQUIT => handler.shutdown().await,
+            // TODO: SIGTERM | SIGINT | SIGQUIT => handler.shutdown().await,
             _ => unreachable!(),
         }
     }
 }
 
 pub trait SignalHandler {
-    fn shutdown(&self) -> impl Future<Output = ()> + Send;
+    // TODO: fn shutdown(&self) -> impl Future<Output = ()> + Send;
     fn reload_config(&self) -> impl Future<Output = ()> + Send;
 }
 
