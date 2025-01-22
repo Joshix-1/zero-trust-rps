@@ -54,6 +54,7 @@ pub async fn main(module: &'static str, options: &ServerOptions) -> DynResult<()
         .collect::<Vec<_>>();
 
     let _watcher = if let Some(path) = options.private_pem.as_ref() {
+        // TODO: reload on signal. PollWatcher is bad
         endpoints.shrink_to_fit();
         let path = canonicalize(path)?;
         let path_clone = path.clone();
