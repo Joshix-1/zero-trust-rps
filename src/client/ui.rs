@@ -124,7 +124,8 @@ pub fn render(app: &mut App, frame: &mut Frame) {
                 let span = if app.hide_inputs {
                     Span::raw("*")
                 } else if ch.is_ascii_digit() && !ch.is_ascii_uppercase() {
-                    Span::raw(HEX_DIGITS[parse_ascii_hex_digit(ch).expect("is_digit") as usize])
+                    let i = parse_ascii_hex_digit(ch).expect("is_digit") as usize;
+                    Span::raw(&HEX_DIGITS[i..(i + 1)])
                 } else {
                     Span::raw(ch.to_string())
                 };

@@ -39,11 +39,9 @@ impl Hash {
                 .map(move |(ch, other)| {
                     let value = parse_ascii_hex_digit(other).expect("needs to be ascii_hex_digit");
                     let fg = FG_COLOURS[value as usize];
-                    Span::styled(
-                        HEX_DIGITS[parse_ascii_hex_digit(ch).expect("needs to be ascii_hex_digit")
-                            as usize],
-                        Style::default().fg(fg),
-                    )
+                    let i =
+                        parse_ascii_hex_digit(ch).expect("needs to be ascii_hex_digit") as usize;
+                    Span::styled(&HEX_DIGITS[i..(i + 1)], Style::default().fg(fg))
                 }),
         }
     }

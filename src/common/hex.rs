@@ -5,9 +5,7 @@ use std::{
 
 use serde::{de::Visitor, Deserialize, Serialize};
 
-pub const HEX_DIGITS: [&str; 16] = [
-    "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "a", "b", "c", "d", "e", "f",
-];
+pub const HEX_DIGITS: &str = "0123456789abcdef";
 
 #[expect(clippy::char_lit_as_u8)]
 pub const fn parse_ascii_hex_digit(ch: char) -> Option<u8> {
@@ -48,10 +46,8 @@ mod test_hex_digit_parsing {
     const fn verify_hex_digits() {
         let mut i = 0;
         loop {
-            assert!(HEX_DIGITS[i].len() == 1);
-            let bytes = HEX_DIGITS[i].as_bytes();
-            assert!(bytes.len() == 1);
-            let ch = bytes[0] as char;
+            assert!(HEX_DIGITS.len() == 16);
+            let ch = HEX_DIGITS.as_bytes()[i] as char;
             if let Some(val) = parse_ascii_hex_digit(ch) {
                 assert!(val as usize == i);
             } else {
