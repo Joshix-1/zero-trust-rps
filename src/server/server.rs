@@ -1,9 +1,10 @@
-use futures::future::{join, join_all};
+use futures::future::{join, join_all, select, Either};
 use quinn::{Endpoint, SendStream, VarInt};
 use std::collections::HashMap;
 use std::net::{IpAddr, SocketAddr};
+use std::pin::pin;
 use std::sync::Arc;
-use tokio::sync::Mutex;
+use tokio::sync::{watch, Mutex};
 use tokio::task::{self, JoinHandle};
 
 use crate::cli_utils::configure_logging;
@@ -13,7 +14,7 @@ use crate::common::ip_display::IpDisplay;
 use crate::common::message::UserState;
 use crate::common::result::DynResult;
 
-use super::bot::server_run_bots;
+use super::bot::server_start_bots;
 use super::options::ServerOptions;
 use super::process::process;
 use super::signals::{run_and_configure_signals, SignalHandler};
@@ -23,6 +24,8 @@ use super::utils::send_room_update;
 
 pub async fn main(module: &'static str, options: ServerOptions) -> DynResult<()> {
     configure_logging(module)?;
+
+    let (shutdown_sender, shutdown_recv) = watch::channel(false);
 
     let streams = Arc::new(Mutex::new(HashMap::new()));
     let rooms = Arc::new(Mutex::new(HashMap::new()));
@@ -34,20 +37,29 @@ pub async fn main(module: &'static str, options: ServerOptions) -> DynResult<()>
         .await?
         .into_iter()
         .map(|endpoint| {
-            log::info!(
-                "Accepting connections on {} ({})",
-                endpoint
-                    .local_addr()
-                    .map(|addr| format!("{addr}"))
-                    .unwrap_or_else(|err| format!("{err:?}")),
-                options.domain
-            );
+            let local_addr = endpoint
+                .local_addr()
+                .map(|addr| format!("{addr}"))
+                .unwrap_or_else(|err| format!("{err:?}"));
+            log::info!("Accepting connections on {local_addr} ({})", options.domain);
             if let Ok(addr) = endpoint.local_addr() {
                 local_addrs.push(addr);
             }
             let endpoint = Arc::new(endpoint);
             endpoints.push(endpoint.clone());
-            handle_endpoint(endpoint, streams.clone(), rooms.clone())
+
+            let future = handle_endpoint(
+                endpoint,
+                streams.clone(),
+                rooms.clone(),
+                shutdown_recv.clone(),
+            );
+            async move {
+                match future.await {
+                    Ok(()) => log::info!("Stopped listening on {local_addr}."),
+                    Err(err) => log::error!("Got error on {local_addr}: {err:?}"),
+                }
+            }
         })
         .collect::<Vec<_>>();
 
@@ -55,27 +67,24 @@ pub async fn main(module: &'static str, options: ServerOptions) -> DynResult<()>
 
     let shutdown = {
         let options = options.clone();
-        run_and_configure_signals(SignalHandlerImpl { endpoints, options })?
+        run_and_configure_signals(SignalHandlerImpl {
+            endpoints,
+            options,
+            shutdown_sender,
+        })?
     };
 
-    let results = if let Some(addr) = local_addrs.into_iter().next() {
+    let _: Vec<()> = if let Some(addr) = local_addrs.into_iter().next() {
         let ip = match addr.ip() {
             IpAddr::V4(_) => LOCALHOST4,
             IpAddr::V6(_) => LOCALHOST6,
         };
-        join(server_run_bots(ip, &options), join_all(futures))
+        join(server_start_bots(ip, &options), join_all(futures))
             .await
             .1
     } else {
         join_all(futures).await
     };
-
-    for result in results {
-        match result {
-            Ok(()) => (),
-            Err(err) => log::error!("Got error: {err:?}"),
-        }
-    }
 
     shutdown.await?;
 
@@ -85,13 +94,14 @@ pub async fn main(module: &'static str, options: ServerOptions) -> DynResult<()>
 struct SignalHandlerImpl {
     endpoints: Vec<Arc<Endpoint>>,
     options: Arc<ServerOptions>,
+    shutdown_sender: watch::Sender<bool>,
 }
 
 impl SignalHandler for SignalHandlerImpl {
-    // async fn shutdown(&self) {
-    //     log::info!("Shutting down!");
-    //     self.shutdown_event.store(true, atomic::Ordering::Relaxed);
-    // }
+    async fn shutdown(&self) {
+        log::info!("Shutting down!");
+        self.shutdown_sender.send_replace(true);
+    }
 
     async fn reload_config(&self) {
         match create_server_config(&self.options) {
@@ -115,8 +125,15 @@ async fn handle_endpoint(
     endpoint: Arc<Endpoint>,
     streams: Connections<IpDisplay, SendStream>,
     rooms: Rooms<IpDisplay>,
+    mut shutdown_recv: watch::Receiver<bool>,
 ) -> DynResult<()> {
-    while let Some(stream) = endpoint.accept().await {
+    let shutdown_recv2 = shutdown_recv.clone();
+    while let Either::Left((Some(stream), _)) = select(
+        pin!(endpoint.accept()),
+        pin!(shutdown_recv.wait_for(|b| *b)),
+    )
+    .await
+    {
         let jh: JoinHandle<()> = match stream.accept() {
             Ok(stream) => {
                 let peer: IpDisplay = stream.remote_address().into();
@@ -125,6 +142,7 @@ async fn handle_endpoint(
                         Ok((writer, reader)) => {
                             let streams = streams.clone();
                             let rooms = rooms.clone();
+                            let shutdown_recv2 = shutdown_recv2.clone();
                             task::spawn(async move {
                                 {
                                     let mut guard = streams.lock().await;
@@ -135,10 +153,22 @@ async fn handle_endpoint(
                                     QuicReader::from(reader),
                                     streams.clone(),
                                     rooms.clone(),
+                                    shutdown_recv2.clone(),
                                 )
                                 .await
                                 {
-                                    Ok(()) => (),
+                                    Ok(()) => {
+                                        if *shutdown_recv2.borrow() {
+                                            log::debug!(
+                                                "Clossing connection: {:?}",
+                                                connection.local_ip()
+                                            );
+                                            connection.close(
+                                                VarInt::from_u32(0),
+                                                "Shutting down".as_bytes(),
+                                            );
+                                        }
+                                    }
                                     Err(err) => {
                                         connection
                                             .close(VarInt::from_u32(0), format!("{err}").as_ref());
@@ -211,5 +241,6 @@ async fn handle_endpoint(
         };
         drop(jh);
     }
+    endpoint.wait_idle().await;
     Ok(())
 }

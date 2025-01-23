@@ -46,7 +46,7 @@ pub async fn main(module: &'static str, options: ClientOptions) -> DynResult<()>
     // Initialize the terminal user interface.
     let backend = CrosstermBackend::new(std::io::stdout());
     let terminal = Terminal::new(backend)?;
-    let events = EventHandler::new(Duration::from_millis(250));
+    let events = EventHandler::new(Duration::from_millis(250), connection.clone());
 
     let conn_fut = tokio::spawn(run_client(
         options.get_timeout(),
@@ -157,6 +157,7 @@ async fn run_main_loop<B: Backend>(app: &mut App, tui: &mut Tui<B>) -> DynResult
 
                 app.client_state = client_state;
             }
+            Event::ConnectionClosed => break,
         }
     }
 

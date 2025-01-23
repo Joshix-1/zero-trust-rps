@@ -3,15 +3,14 @@ use std::{
     sync::Arc,
 };
 
-use quinn::{rustls::RootCertStore, ClientConfig, Endpoint};
-
 use crate::common::{
     client::bot::run_bot, connection::get_default_transport_config, result::DynResult,
 };
+use quinn::{rustls::RootCertStore, ClientConfig, Endpoint};
 
 use super::{sockets::read_certs_from_file, ServerOptions};
 
-pub(super) async fn server_run_bots(ip: IpAddr, options: &ServerOptions) {
+pub(super) async fn server_start_bots(ip: IpAddr, options: &ServerOptions) {
     match _server_run_bots(ip, options).await {
         Ok(()) => log::debug!("finished starting bots"),
         Err(err) => log::error!("Starting bots failed: {err:?}"),
@@ -37,6 +36,7 @@ async fn _server_run_bots(ip: IpAddr, options: &ServerOptions) -> DynResult<()> 
         let connection = endpoint
             .connect_with(config.clone(), remote_addr, options.domain.as_str())?
             .await?;
+
         tokio::spawn(run_bot(
             id,
             connection,

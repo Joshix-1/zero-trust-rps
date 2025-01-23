@@ -1,5 +1,7 @@
-use std::fmt::Display;
+use std::{fmt::Display, pin::pin};
 
+use futures::future::{select, Either};
+use tokio::sync::watch;
 use uuid::Uuid;
 
 use crate::{
@@ -36,11 +38,12 @@ impl From<String> for ProcessError {
     }
 }
 
-pub(crate) async fn process<P: Display + Eq + std::hash::Hash + Clone, Conn: Reader, W: Writer>(
+pub(crate) async fn process<P: Display + Eq + std::hash::Hash + Clone, W: Writer>(
     peer: &P,
-    mut stream: Conn,
+    mut stream: impl Reader,
     streams: Connections<P, W>,
     rooms: Rooms<P>,
+    mut shutdown_recv: watch::Receiver<bool>,
 ) -> Result<(), ProcessError> {
     log::info!("Accepted from `{peer}`");
 
@@ -59,7 +62,20 @@ pub(crate) async fn process<P: Display + Eq + std::hash::Hash + Clone, Conn: Rea
     let mut user = None;
     let mut room = None;
 
-    while let Some(msg) = stream.get_next_message::<ClientMessage>().await? {
+    while let Either::Left((result, _)) = select(
+        pin!(stream.get_next_message::<ClientMessage>()),
+        pin!(async {
+            if let Err(err) = shutdown_recv.wait_for(|b| *b).await {
+                log::error!("Got error while waiting for shutdown: {err}")
+            }
+        }),
+    )
+    .await
+    {
+        let msg = match result? {
+            Some(msg) => msg,
+            None => break,
+        };
         log::debug!("{peer}: {msg:?}");
         let error = match process_message(msg, &mut user, &mut room, peer, &streams, &rooms).await {
             Ok(()) => None,
@@ -90,6 +106,7 @@ pub(crate) async fn process<P: Display + Eq + std::hash::Hash + Clone, Conn: Rea
     }
 
     log::info!("Connection closed `{peer}`");
+
     Ok(())
 }
 

@@ -2,6 +2,7 @@ use std::{future::Future, pin::pin, time::Duration};
 
 use crossterm::event::{Event as CrosstermEvent, KeyEvent, MouseEvent};
 use futures::{FutureExt as _, StreamExt as _};
+use quinn::Connection;
 use tokio::sync::mpsc;
 
 use crate::common::client::{connection::read::SimplifiedServerMessage, state::ClientStateView};
@@ -21,8 +22,10 @@ pub enum Event {
     /// Message from the server
     #[expect(clippy::enum_variant_names)]
     ServerEvent(ServerEvent),
-    // New client state
+    /// New client state
     ClientStateUpdated(ClientStateView),
+    /// Connection to Server closed.
+    ConnectionClosed,
 }
 
 #[derive(Clone, Debug)]
@@ -60,12 +63,13 @@ pub struct EventHandler {
 
 impl EventHandler {
     /// Constructs a new instance of [`EventHandler`].
-    pub fn new(tick_rate: Duration) -> Self {
+    pub fn new(tick_rate: Duration, connection: Connection) -> Self {
         let (sender, receiver) = mpsc::unbounded_channel();
         let _sender = sender.clone();
         let handler = tokio::task::spawn(async move {
             let mut reader = crossterm::event::EventStream::new();
             let mut tick = tokio::time::interval(tick_rate);
+            let mut closed_future = pin!(connection.closed().fuse());
 
             loop {
                 let mut crossterm_event = reader.next().fuse();
@@ -78,6 +82,14 @@ impl EventHandler {
                   _ = tick_delay => {
                     _sender.send(Event::Tick).unwrap();
                   },
+                  result = closed_future => {
+                      log::info!("Connection closed: {result}");
+
+                      if !_sender.is_closed() {
+                          _sender.send(Event::ConnectionClosed).unwrap();
+                      }
+                      break;
+                  }
                   evt = crossterm_event => {
                         if let Some(Ok(evt)) = evt {
                             match evt {
