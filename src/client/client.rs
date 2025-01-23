@@ -21,7 +21,7 @@ use crate::common::result::DynResult;
 
 use super::ClientOptions;
 
-pub async fn main(module: &'static str, options: &ClientOptions) -> DynResult<()> {
+pub async fn main(module: &'static str, options: ClientOptions) -> DynResult<()> {
     default_provider()
         .install_default()
         .expect("Installing default provider should work!");
@@ -36,12 +36,12 @@ pub async fn main(module: &'static str, options: &ClientOptions) -> DynResult<()
         eprintln!("Redirect stderr to a file to activate logging.");
     }
 
-    let (connection, writer, reader) = super::init::initialize_connection(options).await?;
+    let (connection, writer, reader) = super::init::initialize_connection(&options).await?;
 
     let (umove_send, umove_recv) = unbounded_channel();
 
     // Create an application.
-    let mut app = pin!(App::new(umove_send, options));
+    let mut app = pin!(App::new(umove_send, &options));
 
     // Initialize the terminal user interface.
     let backend = CrosstermBackend::new(std::io::stdout());

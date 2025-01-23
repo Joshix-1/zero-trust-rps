@@ -9,5 +9,5 @@ mod common;
 fn main() -> std::process::ExitCode {
     let options = ClientOptions::parse();
 
-    print_error::<true, _>(run(client_main(module_path!(), &options)))
+    print_error::<true, _>(run(client_main(module_path!(), options)))
 }
