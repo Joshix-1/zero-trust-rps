@@ -51,10 +51,12 @@ pub async fn main(module: &'static str, options: ServerOptions) -> DynResult<()>
         })
         .collect::<Vec<_>>();
 
-    let shutdown = run_and_configure_signals(SignalHandlerImpl {
-        endpoints,
-        options: options.clone(),
-    })?;
+    let options = Arc::new(options);
+
+    let shutdown = {
+        let options = options.clone();
+        run_and_configure_signals(SignalHandlerImpl { endpoints, options })?
+    };
 
     let results = if let Some(addr) = local_addrs.into_iter().next() {
         let ip = match addr.ip() {
@@ -82,7 +84,7 @@ pub async fn main(module: &'static str, options: ServerOptions) -> DynResult<()>
 
 struct SignalHandlerImpl {
     endpoints: Vec<Arc<Endpoint>>,
-    options: ServerOptions,
+    options: Arc<ServerOptions>,
 }
 
 impl SignalHandler for SignalHandlerImpl {
