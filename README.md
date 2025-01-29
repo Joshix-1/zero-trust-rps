@@ -8,7 +8,7 @@ Play rock paper scissors online.
 
 ```sh
 cargo install zero-trust-rps --no-default-features --features=client
-rps-client --domain=blackjack.joshix.asozial.org
+rps-client --domain=scissors-rock-paper.de
 ```
 
 ### Server
@@ -52,5 +52,5 @@ cargo run client
 ## As library
 ```toml
 [dependencies]
-zero-trust-rps = { version = "0.2.0", default-features = false }
+zero-trust-rps = { version = "0.2.1", default-features = false }
 ```
