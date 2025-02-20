@@ -4,12 +4,12 @@ use std::time::Duration;
 
 use futures::future::select_ok;
 use quinn::rustls::RootCertStore;
-use quinn::{rustls, ClientConfig, ConnectError, Connection, ConnectionError, Endpoint};
+use quinn::{ClientConfig, ConnectError, Connection, ConnectionError, Endpoint, rustls};
 
 use crate::common::client::connection::init::initialize_connection_private;
 use crate::common::connection::get_default_transport_config;
 use crate::common::constants::{LOCALHOST, ZERO_ADDR4, ZERO_ADDR6};
-use crate::common::dns::{resolve_to_ips, DomainResolveError};
+use crate::common::dns::{DomainResolveError, resolve_to_ips};
 use crate::common::tls_debug::get_public_key;
 use crate::common::{
     connection::{Reader, Writer},
@@ -20,7 +20,7 @@ use super::ClientOptions;
 
 pub async fn initialize_connection(
     options: &ClientOptions,
-) -> DynResult<(Connection, impl Writer, impl Reader)> {
+) -> DynResult<(Connection, impl Writer + 'static, impl Reader + 'static)> {
     let connection =
         create_quic_connection(options.domain.as_str(), options.port, options.ip).await?;
 
@@ -85,7 +85,7 @@ pub async fn create_quic_connection(
         ));
     }
 
-    let futures = Box::into_iter(socket_addrs).enumerate().map(|(i, addr)| {
+    let futures = socket_addrs.into_iter().enumerate().map(|(i, addr)| {
         let client_config = client_config.clone();
         Box::pin(async move {
             // wait to not spam requests

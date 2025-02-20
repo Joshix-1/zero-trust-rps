@@ -1,7 +1,7 @@
 [package]
 name = "zero-trust-rps"
 version = "0.2.1"
-edition = "2021"
+edition = "2024"
 default-run = "zero-trust-rps"
 repository = "https://codeberg.org/joshix/rps"
 license-file = "LICENSE"

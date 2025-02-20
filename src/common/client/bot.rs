@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use quinn::{Connection, VarInt};
-use rand::{thread_rng, Rng};
+use rand::{Rng, thread_rng};
 use tokio::{
     sync::mpsc::{channel, error::SendError},
     task::JoinError,
@@ -14,7 +14,7 @@ use crate::common::{
 
 use super::{
     connection::{
-        conn::{run_client, RunClientError},
+        conn::{RunClientError, run_client},
         init::initialize_connection,
     },
     state::ClientStateView,

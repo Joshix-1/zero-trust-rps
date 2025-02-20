@@ -1,7 +1,7 @@
-use std::{ffi::c_int, future::Future};
+use std::ffi::c_int;
 
 use futures::StreamExt as _;
-use signal_hook::consts::{signal::SIGHUP, SIGINT, SIGQUIT, SIGTERM};
+use signal_hook::consts::{SIGINT, SIGQUIT, SIGTERM, signal::SIGHUP};
 use signal_hook_tokio::Signals;
 use tokio::task::JoinError;
 

@@ -1,4 +1,4 @@
-use std::{fmt::Display, future::Future, process::ExitCode};
+use std::{fmt::Display, process::ExitCode};
 use stderrlog::{LogLevelNum, Timestamp};
 
 use crate::common::{constants::CRATE_VERSION, message::CommitHash, result::DynResult};

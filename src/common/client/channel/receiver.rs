@@ -1,9 +1,9 @@
-use std::{future::Future, time::Duration};
+use std::time::Duration;
 
 use serde::de::DeserializeOwned;
 use tokio::sync::mpsc::{Receiver, UnboundedReceiver};
 
-use crate::common::connection::{quic::QuicReader, Reader};
+use crate::common::connection::{Reader, quic::QuicReader};
 
 pub trait AsyncChannelReceiver<T: Send>: Send {
     fn receive(&mut self) -> impl Future<Output = Option<T>> + Send;

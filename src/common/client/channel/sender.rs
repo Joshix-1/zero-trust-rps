@@ -1,4 +1,4 @@
-use std::{fmt::Debug, future::Future};
+use std::fmt::Debug;
 
 use tokio::sync::mpsc;
 use tokio::sync::mpsc::{Sender, UnboundedSender};

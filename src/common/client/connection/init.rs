@@ -1,18 +1,20 @@
+use std::fmt::Display;
+
 use quinn::Connection;
 
 use crate::common::connection::quic::QuicReader;
 use crate::common::{
     connection::{Reader, Writer},
-    message::{ClientMessage, ServerMessage, PROTOCOL_VERSION},
+    message::{ClientMessage, PROTOCOL_VERSION, ServerMessage},
     result::DynResult,
 };
 
 #[allow(unused)]
-pub async fn initialize_connection(
+pub async fn initialize_connection<'a>(
     connection: Connection,
-    domain: &str,
+    domain: impl Display + 'a,
     port: u16,
-) -> DynResult<(Connection, impl Writer, impl Reader)> {
+) -> DynResult<(Connection, impl Writer + 'static, impl Reader + 'static)> {
     initialize_connection_private(connection, domain, port, false).await
 }
 
@@ -25,12 +27,12 @@ pub async fn finalize_connection(
 }
 
 #[inline]
-pub(crate) async fn initialize_connection_private(
+pub(crate) async fn initialize_connection_private<'a>(
     connection: Connection,
-    domain: &str,
+    domain: impl Display + 'a,
     port: u16,
     print_to_stdout: bool,
-) -> DynResult<(Connection, impl Writer, impl Reader)> {
+) -> DynResult<(Connection, impl Writer + 'static, impl Reader + 'static)> {
     if print_to_stdout {
         println!("Connecting to {domain}:{port}");
     }
