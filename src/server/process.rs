@@ -1,6 +1,6 @@
 use std::{fmt::Display, pin::pin};
 
-use futures::future::{select, Either};
+use futures::future::{Either, select};
 use tokio::sync::watch;
 use uuid::Uuid;
 
@@ -9,7 +9,7 @@ use crate::{
     common::{
         connection::{GetNextMessageError, Reader, WriteMessageError, Writer},
         constants::CRATE_VERSION,
-        message::{ClientMessage, RoomId, ServerMessage, User, UserState, PROTOCOL_VERSION},
+        message::{ClientMessage, PROTOCOL_VERSION, RoomId, ServerMessage, User, UserState},
         rps::{move_kind::UserMoveKind, move_validation::MoveValidationError},
     },
     server::utils::send_room_update,

@@ -3,14 +3,14 @@ use std::{num::NonZeroU64, ops::Div, time::Duration};
 use futures::future::join3;
 use tokio::{
     sync::mpsc::channel,
-    time::{sleep, sleep_until, Instant},
+    time::{Instant, sleep, sleep_until},
 };
 
 use crate::{
     common::{
         client::{
             channel::{AsyncChannelReceiver, AsyncChannelSender, SendError},
-            do_moves::{do_move, MoveError},
+            do_moves::{MoveError, do_move},
             state::{ClientState, ClientStateView},
             update::handle_new_room_state,
         },
@@ -22,7 +22,7 @@ use crate::{
 };
 
 use super::{
-    read::{read_server_messages, ReadMessagesError, SimplifiedServerMessage},
+    read::{ReadMessagesError, SimplifiedServerMessage, read_server_messages},
     write::send_messages,
 };
 

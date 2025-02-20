@@ -21,78 +21,76 @@ pub(super) fn handle_new_room_state(
         old_cache_keys.remove(&user.id);
         let id = user.id;
         match state.cache.get(&user.id) {
-                        None => match user.state {
-                            InRoom => {
-                                state.cache.insert(user.id, InRoom);
-                            }
-                            user_state => {
-                                if state.room.is_some() {  // isn't first room update
-                                    Err(format!("user {id} joined game in state {user_state:?}"))?
-                                } else {
-                                    state.cache.insert(user.id, user_state); // cache as it's the first room update
-                                }
-                            }
-                        },
-                        Some(InRoom) => match user.state {
-                            InRoom => (),
-                            Played(hash) => {
-                                state.cache.insert(user.id, Played(hash));
-                            }
-                            Confirmed(_) => {
-                                Err(format!("user {id} confirmed without playing before"))?
-                            }
-                        },
-                        Some(Played(hash)) => match user.state {
-                            InRoom => {
-                                if new_room_state.round.is_some() {
-                                    Err(format!(
-                                        "user {id} switched to state InRoom without confirming {hash:?}"
-                                    ))?
-                                } else {
-                                    // TODO: improve behaviour, is a bit weird
-                                    // Can be ok, other user in round probably left
-                                    state.cache.insert(user.id, InRoom);
-                                }
-                            },
-                            Played(new_hash) => {
-                                if *hash != new_hash {
-                                    Err(format!(
-                                        "user {id} changed hash from {hash:?} to {new_hash:?} without confirming"
-                                    ))?
-                                }
-                            },
-                            Confirmed(hash_with_data) => {
-                                if hash_with_data.as_hash() != *hash {
-                                    Err(format!(
-                                        "user {id} did not confirm {hash:?}, instead played: {hash_with_data:?}"
-                                    ))?
-                                }
-                                state.cache.insert(user.id, Confirmed(hash_with_data));
-                                hash_with_data.verify(
-                                    new_room_state.round.as_ref().ok_or_else(
-                                        || format!("No current round while {id} confirmed")
-                                    )?
-                                )?
-                            },
-                        },
-                        Some(Confirmed(hash_with_data)) => {
-                            match user.state {
-                                InRoom => {
-                                    state.cache.insert(user.id, InRoom);
-                                },
-                                Played(hash) => Err(format!(
-                                    "user {id} played {hash:?} directly after confirming without being in room before"
-                                ))?,
-                                Confirmed(new_hash_with_data) => {
-                                    if *hash_with_data != new_hash_with_data {
-                                        Err(format!(
-                                            "user {id} changed confirmation from {hash_with_data:?} to {new_hash_with_data:?}"
-                                        ))?
-                                    }
-                                },
-                            }
-                        },
+            None => match user.state {
+                InRoom => {
+                    state.cache.insert(user.id, InRoom);
+                }
+                user_state => {
+                    if state.room.is_some() {
+                        // isn't first room update
+                        Err(format!("user {id} joined game in state {user_state:?}"))?
+                    } else {
+                        state.cache.insert(user.id, user_state); // cache as it's the first room update
                     }
+                }
+            },
+            Some(InRoom) => match user.state {
+                InRoom => (),
+                Played(hash) => {
+                    state.cache.insert(user.id, Played(hash));
+                }
+                Confirmed(_) => Err(format!("user {id} confirmed without playing before"))?,
+            },
+            Some(Played(hash)) => match user.state {
+                InRoom => {
+                    if new_room_state.round.is_some() {
+                        Err(format!(
+                            "user {id} switched to state InRoom without confirming {hash:?}"
+                        ))?
+                    } else {
+                        // TODO: improve behaviour, is a bit weird
+                        // Can be ok, other user in round probably left
+                        state.cache.insert(user.id, InRoom);
+                    }
+                }
+                Played(new_hash) => {
+                    if *hash != new_hash {
+                        Err(format!(
+                            "user {id} changed hash from {hash:?} to {new_hash:?} without confirming"
+                        ))?
+                    }
+                }
+                Confirmed(hash_with_data) => {
+                    if hash_with_data.as_hash() != *hash {
+                        Err(format!(
+                            "user {id} did not confirm {hash:?}, instead played: {hash_with_data:?}"
+                        ))?
+                    }
+                    state.cache.insert(user.id, Confirmed(hash_with_data));
+                    hash_with_data.verify(
+                        new_room_state
+                            .round
+                            .as_ref()
+                            .ok_or_else(|| format!("No current round while {id} confirmed"))?,
+                    )?
+                }
+            },
+            Some(Confirmed(hash_with_data)) => match user.state {
+                InRoom => {
+                    state.cache.insert(user.id, InRoom);
+                }
+                Played(hash) => Err(format!(
+                    "user {id} played {hash:?} directly after confirming without being in room before"
+                ))?,
+                Confirmed(new_hash_with_data) => {
+                    if *hash_with_data != new_hash_with_data {
+                        Err(format!(
+                            "user {id} changed confirmation from {hash_with_data:?} to {new_hash_with_data:?}"
+                        ))?
+                    }
+                }
+            },
+        }
     }
     for key in old_cache_keys {
         state.cache.remove(&key);

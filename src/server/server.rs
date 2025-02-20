@@ -1,10 +1,10 @@
-use futures::future::{join, join_all, select, Either};
+use futures::future::{Either, join, join_all, select};
 use quinn::{Endpoint, SendStream, VarInt};
 use std::collections::HashMap;
 use std::net::{IpAddr, SocketAddr};
 use std::pin::pin;
 use std::sync::Arc;
-use tokio::sync::{watch, Mutex};
+use tokio::sync::{Mutex, watch};
 use tokio::task::{self, JoinHandle};
 
 use crate::cli_utils::configure_logging;
@@ -17,7 +17,7 @@ use crate::common::result::DynResult;
 use super::bot::server_start_bots;
 use super::options::ServerOptions;
 use super::process::process;
-use super::signals::{run_and_configure_signals, SignalHandler};
+use super::signals::{SignalHandler, run_and_configure_signals};
 use super::sockets::create_server_config;
 use super::types::{Connections, Rooms};
 use super::utils::send_room_update;
@@ -185,7 +185,9 @@ async fn handle_endpoint(
                                         let removed = room.users.remove(&peer);
                                         if room.users.is_empty() {
                                             if Arc::strong_count(value) > 1 {
-                                                log::error!("({key}: {value:?}) value has to high strong count");
+                                                log::error!(
+                                                    "({key}: {value:?}) value has to high strong count"
+                                                );
                                             }
                                             empty_keys.push(*key);
                                         } else if let Some(own) = removed.as_ref() {

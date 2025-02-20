@@ -1,14 +1,14 @@
-use std::io::{stderr, IsTerminal as _, Stdout};
+use std::io::{IsTerminal as _, Stdout, stderr};
 use std::pin::pin;
 use std::time::Duration;
 
 use crossterm::event::{KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use futures::pin_mut;
-use quinn::rustls::crypto::aws_lc_rs::default_provider;
 use quinn::VarInt;
+use quinn::rustls::crypto::aws_lc_rs::default_provider;
+use ratatui::Terminal;
 use ratatui::layout::Position;
 use ratatui::prelude::{Backend, CrosstermBackend};
-use ratatui::Terminal;
 use tokio::sync::mpsc::unbounded_channel;
 
 use super::app::App;

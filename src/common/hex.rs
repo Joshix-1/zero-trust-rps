@@ -3,7 +3,7 @@ use std::{
     str,
 };
 
-use serde::{de::Visitor, Deserialize, Serialize};
+use serde::{Deserialize, Serialize, de::Visitor};
 
 pub const HEX_DIGITS: &str = "0123456789abcdef";
 

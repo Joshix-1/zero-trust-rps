@@ -1,14 +1,14 @@
 use ratatui::{
+    Frame,
     layout::{Constraint, Direction, Layout},
     style::{Color, Modifier, Style, Stylize},
     text::{Line, Span, Text},
     widgets::{Block, Borders, Clear, List, Padding, Paragraph, Row, Table, Wrap},
-    Frame,
 };
 use uuid::Uuid;
 
 use crate::common::{
-    hex::{parse_ascii_hex_digit, HEX_DIGITS},
+    hex::{HEX_DIGITS, parse_ascii_hex_digit},
     rps::state::RpsState,
 };
 

@@ -4,7 +4,7 @@ mod common;
 mod server;
 
 use clap::{Parser, Subcommand};
-use cli_utils::{print_error, run, CLAP_LONG_VERSION};
+use cli_utils::{CLAP_LONG_VERSION, print_error, run};
 use client::ClientOptions;
 use common::constants::CRATE_VERSION;
 use server::ServerOptions;

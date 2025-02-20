@@ -1,7 +1,7 @@
 use std::net::{SocketAddr, UdpSocket};
 
-use quinn::{default_runtime, Endpoint, EndpointConfig, ServerConfig};
-use rustls_pki_types::{pem::PemObject, CertificateDer, PrivateKeyDer};
+use quinn::{Endpoint, EndpointConfig, ServerConfig, default_runtime};
+use rustls_pki_types::{CertificateDer, PrivateKeyDer, pem::PemObject};
 
 use crate::common::{
     connection::get_default_transport_config,

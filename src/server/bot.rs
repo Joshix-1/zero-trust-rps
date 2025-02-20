@@ -6,9 +6,9 @@ use std::{
 use crate::common::{
     client::bot::run_bot, connection::get_default_transport_config, result::DynResult,
 };
-use quinn::{rustls::RootCertStore, ClientConfig, Endpoint};
+use quinn::{ClientConfig, Endpoint, rustls::RootCertStore};
 
-use super::{sockets::read_certs_from_file, ServerOptions};
+use super::{ServerOptions, sockets::read_certs_from_file};
 
 pub(super) async fn server_start_bots(ip: IpAddr, options: &ServerOptions) {
     match _server_run_bots(ip, options).await {

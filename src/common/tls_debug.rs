@@ -1,4 +1,4 @@
-use rustls_pki_types::{pem::PemObject, CertificateDer, PrivateKeyDer};
+use rustls_pki_types::{CertificateDer, PrivateKeyDer, pem::PemObject};
 
 const CERTIFICATE: &str = r#"
 -----BEGIN CERTIFICATE-----

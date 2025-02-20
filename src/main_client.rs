@@ -1,6 +1,6 @@
 use clap::Parser as _;
 use cli_utils::{print_error, run};
-use client::{client_main, ClientOptions};
+use client::{ClientOptions, client_main};
 
 mod cli_utils;
 mod client;

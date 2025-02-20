@@ -4,7 +4,7 @@ use ratatui::{
 };
 
 use crate::common::{
-    hex::{parse_ascii_hex_digit, HEX_DIGITS},
+    hex::{HEX_DIGITS, parse_ascii_hex_digit},
     message::Hash,
 };
 
