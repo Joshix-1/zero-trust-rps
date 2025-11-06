@@ -9,6 +9,8 @@ use crate::{
 };
 use clap::Parser;
 
+use super::database::DEFAULT_DATABASE;
+
 #[derive(Parser)]
 #[command(version, about, long_about = None)]
 #[command(propagate_version = true)]
@@ -26,4 +28,6 @@ pub struct ServerOptions {
     pub private_pem: Option<PathBuf>,
     #[arg(long)]
     pub bots: Vec<RoomId>,
+    #[arg(long, default_value = DEFAULT_DATABASE)]
+    pub database: String,
 }
