@@ -1,6 +1,5 @@
 use futures::future::{Either, join, join_all, select};
 use quinn::{Endpoint, SendStream, VarInt};
-use sqlx::migrate;
 use std::collections::HashMap;
 use std::net::{IpAddr, SocketAddr};
 use std::pin::pin;
@@ -16,7 +15,6 @@ use crate::common::message::UserState;
 use crate::common::result::DynResult;
 
 use super::bot::server_start_bots;
-use super::database::init::create_database_pool;
 use super::options::ServerOptions;
 use super::process::process;
 use super::signals::{SignalHandler, run_and_configure_signals};
@@ -26,8 +24,6 @@ use super::utils::send_room_update;
 
 pub async fn main(module: &'static str, options: ServerOptions) -> DynResult<()> {
     configure_logging(module)?;
-
-    let database_pool = create_database_pool(&options).await?;
 
     let (shutdown_sender, shutdown_recv) = watch::channel(false);
 

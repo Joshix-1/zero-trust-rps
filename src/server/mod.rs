@@ -1,5 +1,4 @@
 mod bot;
-mod database;
 mod options;
 pub mod process;
 #[expect(clippy::module_inception)]
