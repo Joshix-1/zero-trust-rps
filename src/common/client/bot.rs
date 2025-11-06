@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use quinn::{Connection, VarInt};
-use rand::{Rng, thread_rng};
+use rand::{Rng, rng as thread_rng};
 use tokio::{
     sync::mpsc::{channel, error::SendError},
     task::JoinError,
@@ -97,7 +97,7 @@ async fn _run_bot(
             last_state = state.state;
             error = state.last_error.clone();
         } else {
-            let duration = Duration::from_millis(thread_rng().gen_range(500..900));
+            let duration = Duration::from_millis(thread_rng().random_range(500..900));
             log::trace!("Waiting for: {duration:?}");
             tokio::time::sleep(duration).await;
         }
@@ -118,7 +118,7 @@ async fn _run_bot(
         let bot_move = match state.state {
             BeforeRoom => SimpleUserMove::JoinRoom(room_id),
             InRoom => {
-                let choice: usize = rand::thread_rng().gen_range(0..RPS_CHOICES.len());
+                let choice: usize = rand::rng().random_range(0..RPS_CHOICES.len());
                 SimpleUserMove::Play(RPS_CHOICES[choice])
             }
             Played => SimpleUserMove::ConfirmPlay,

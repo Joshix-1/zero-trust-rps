@@ -160,7 +160,6 @@ impl<const LEN: usize, const HLEN: usize> OwnedHexStr<LEN, HLEN> {
         unsafe { str::from_utf8_unchecked(&self.hex_str) }
     }
 
-    #[expect(clippy::needless_lifetimes)]
     #[allow(unused)]
     pub fn chars<'a>(&'a self) -> impl DoubleEndedIterator<Item = char> + 'a {
         self.as_str().chars()
@@ -229,7 +228,6 @@ impl<'de, const LEN: usize, const HLEN: usize> Deserialize<'de> for OwnedHexStr<
         D: serde::Deserializer<'de>,
     {
         struct VisitorImpl<const LEN: usize, const HLEN: usize>;
-        #[expect(clippy::needless_lifetimes)]
         impl<'de, const LEN: usize, const HLEN: usize> Visitor<'de> for VisitorImpl<LEN, HLEN> {
             type Value = OwnedHexStr<LEN, HLEN>;
 

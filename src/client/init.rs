@@ -62,7 +62,7 @@ pub async fn create_quic_connection(
         );
         ClientConfig::with_root_certificates(Arc::new(certs))?
     } else {
-        ClientConfig::with_platform_verifier()
+        ClientConfig::try_with_platform_verifier()?
     };
 
     client_config.transport_config(get_default_transport_config());

@@ -220,13 +220,14 @@ async fn process_message<P: Display + Eq + std::hash::Hash + Clone, W: Writer>(
         ClientMessage::ConfirmPlay(hash_with_data) => {
             let mut u = user.ok_or_else(|| format!("{peer} not yet in room"))?;
             if let UserState::Played(hash) = u.state
-                && hash_with_data.get_hash() != hash.as_ref() {
-                    Err(format!(
-                        "User played wrong hash {} expected {}",
-                        hash_with_data.get_hash(),
-                        hash.as_ref()
-                    ))?
-                }
+                && hash_with_data.get_hash() != hash.as_ref()
+            {
+                Err(format!(
+                    "User played wrong hash {} expected {}",
+                    hash_with_data.get_hash(),
+                    hash.as_ref()
+                ))?
+            }
             let (room_id, room) = room.as_ref().expect("should exist if user exists");
             {
                 let mut room = room.lock().await;

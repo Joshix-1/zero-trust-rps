@@ -192,14 +192,15 @@ async fn handle_endpoint(
                                             empty_keys.push(*key);
                                         } else if let Some(own) = removed.as_ref() {
                                             if let Some(round) = room.round.as_ref()
-                                                && round.users.contains(&own.id) {
-                                                    // TODO: improve! Current behaviour is weird
-                                                    // user of round left -> round broken -> set state of all to InRoom
-                                                    room.round = None;
-                                                    for (_, user) in room.users.iter_mut() {
-                                                        user.state = UserState::InRoom;
-                                                    }
+                                                && round.users.contains(&own.id)
+                                            {
+                                                // TODO: improve! Current behaviour is weird
+                                                // user of round left -> round broken -> set state of all to InRoom
+                                                room.round = None;
+                                                for (_, user) in room.users.iter_mut() {
+                                                    user.state = UserState::InRoom;
                                                 }
+                                            }
                                             updated_rooms.push(*key);
                                         }
                                     }
@@ -217,9 +218,9 @@ async fn handle_endpoint(
                                     if let Some(room) = rooms.lock().await.get(&room_id)
                                         && let Err(err) =
                                             send_room_update(room_id, room, &streams).await
-                                        {
-                                            log::warn!("Failed to send room update: {err:?}");
-                                        }
+                                    {
+                                        log::warn!("Failed to send room update: {err:?}");
+                                    }
                                 }
                             })
                         }

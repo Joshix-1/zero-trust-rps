@@ -29,7 +29,6 @@ const FG_COLOURS: [Color; COLOUR_COUNT] = [
 ];
 
 impl Hash {
-    #[expect(clippy::needless_lifetimes)]
     pub fn get_span_iter<'a>(&'a self) -> impl Iterator<Item = Span<'static>> + 'a {
         match self {
             Hash::B3sum(owned_hex_str) => owned_hex_str

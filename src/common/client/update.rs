@@ -116,9 +116,10 @@ pub(super) fn handle_new_room_state(
     state.current_plays = None;
     if let Some(room) = state.room.as_ref()
         && let Some(round) = room.round.as_ref()
-            && round.users.len() == moves.len() {
-                state.current_plays = Some(moves);
-            }
+        && round.users.len() == moves.len()
+    {
+        state.current_plays = Some(moves);
+    }
 
     log::trace!("Us: {:?}", state.user);
     log::trace!("Users: {:?}", new_room_state.users);

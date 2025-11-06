@@ -114,15 +114,15 @@ async fn run_main_loop<B: Backend>(app: &mut App, tui: &mut Tui<B>) -> DynResult
                 row: r,
                 modifiers: KeyModifiers::NONE,
             }) => {
-                if let Some(button) = app.confirm_button {
-                    if button.contains(Position::new(c, r)) {
-                        handle_confirm_action(app).await?;
-                    }
+                if let Some(button) = app.confirm_button
+                    && button.contains(Position::new(c, r))
+                {
+                    handle_confirm_action(app).await?;
                 }
-                if let Some(pop_up) = app.pop_up {
-                    if !pop_up.contains(Position::new(c, r)) {
-                        app.close_err_pop_up();
-                    }
+                if let Some(pop_up) = app.pop_up
+                    && !pop_up.contains(Position::new(c, r))
+                {
+                    app.close_err_pop_up();
                 }
             }
             Event::Mouse(_) => {}
@@ -149,10 +149,10 @@ async fn run_main_loop<B: Backend>(app: &mut App, tui: &mut Tui<B>) -> DynResult
                 if app.client_state.state != client_state.state {
                     app.user_tried_to_change_state_already = false;
                 }
-                if app.client_state.current_plays != client_state.current_plays {
-                    if let Some(curr_play) = client_state.current_plays.as_ref() {
-                        app.old_plays.push(curr_play.clone());
-                    }
+                if app.client_state.current_plays != client_state.current_plays
+                    && let Some(curr_play) = client_state.current_plays.as_ref()
+                {
+                    app.old_plays.push(curr_play.clone());
                 }
 
                 app.client_state = client_state;

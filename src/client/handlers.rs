@@ -24,13 +24,12 @@ pub async fn handle_key_events(key_event: KeyEvent, app: &mut App) -> DynResult<
             app.quit();
         }
         _ => {
-            if app.text_input_allowed() {
-                if let Some(state) = app.input.handle_event(&CrosstermEvent::Key(key_event)) {
-                    // dismiss err if value changed
-                    if state.value {
-                        app.close_err_pop_up();
-                    }
-                }
+            if app.text_input_allowed()
+                && let Some(state) = app.input.handle_event(&CrosstermEvent::Key(key_event))
+                && state.value
+            {
+                // dismiss err if value changed
+                app.close_err_pop_up();
             }
         }
     };
