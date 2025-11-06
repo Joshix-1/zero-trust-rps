@@ -127,12 +127,6 @@ pub enum ClientMessage {
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, Copy)]
-pub struct UserMove {
-    pub user: Uuid,
-    pub data: HashWithData,
-}
-
-#[derive(Serialize, Deserialize, Debug, Clone, Copy)]
 pub enum UserState {
     InRoom,
     Played(Hash),
